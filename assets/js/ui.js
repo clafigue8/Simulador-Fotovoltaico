@@ -156,7 +156,7 @@
   }
   // Números de resultados redondeados: sin decimales desde 10, un decimal por debajo
   const roundTxt = v => String(v).replace(/(\d{1,3}(?:,\d{3})+|\d+)\.(\d+)/g, m => { const n = parseFloat(m.replace(/,/g, '')); return n.toLocaleString(LANG === 'en' ? 'en-US' : 'es-HN', { maximumFractionDigits: Math.abs(n) >= 10 ? 0 : 1 }); });
-  const kpi = (label, val, unit = '', cls = '') => `<div class="kpi ${cls}"><small>${label}</small><b>${roundTxt(val)}${unit ? `<span>${unit}</span>` : ''}</b></div>`;
+  const kpi = (label, val, unit = '', cls = '') => `<div class="kpi ${cls}"><small>${label}</small><b>${/\bexact\b/.test(cls) ? val : roundTxt(val)}${unit ? `<span>${unit}</span>` : ''}</b></div>`;
 
   /* ---------- Mensajes de información ocultos tras un ícono 💡 ---------- */
   const SKIP = '#hBillNote, #cpMsg, dialog *';

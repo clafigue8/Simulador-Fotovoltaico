@@ -30,8 +30,14 @@
     if (micro) { const per = Math.floor(16 / Iac); branch = { per, n: Math.ceil(c.n / per) }; }
     const ocpd = micro ? 20 : brk(1.25 * Iac);                            // NEC 690.9 / 705.12
     const acAwg = awgFor(ocpd), mainOcpd = brk(1.25 * IacTot), mainAwg = awgFor(mainOcpd);
-    const SPDdc = Math.ceil(VocMax * 1.2 / 50) * 50, SPDac = (ph3 ? 320 : 275);
-    return { micro, ph3, Isc, I156, VocMax, strPar, s, fuse, dcAwg, Iac, IacTot, ocpd, acAwg, mainOcpd, mainAwg, branch, SPDdc, SPDac, egcAc: egc(ocpd), egcMain: egc(mainOcpd), dcIso: { V: Math.ceil(VocMax / 100) * 100 + (VocMax > 600 ? 0 : 0), I: Math.ceil(I156 * Math.max(1, strPar) / 5) * 5 } };
+    const SPDdc = Math.ceil(VocMax * 1.2 / 50) * 50;
+    // DPS CA (UL 1449 / NEC 242): tensión máxima de operación continua (MCOV) por modo de protección
+    const SPDac = ph3 ? { ln: 320, ll: 550, sys: '277/480 V' } : { ln: 150, ll: 275, sys: '120/240 V' };
+    // microinversores: 12 AWG mínimo en el tramo al tablero para limitar la elevación de tensión (recomendación del fabricante)
+    const mainAwgF = micro && AWG.findIndex(a => a[0] === mainAwg) < 1 ? '12' : mainAwg;
+    // conductor del electrodo de puesta a tierra (GEC): para varillas no necesita ser mayor de 6 AWG Cu; 8 AWG solo protegido (NEC 250.66(A), 250.64(B))
+    const gec = '6';
+    return { micro, ph3, Isc, I156, VocMax, strPar, s, fuse, dcAwg, Iac, IacTot, ocpd, acAwg, mainOcpd, mainAwg: mainAwgF, mainAwgMin: mainAwg, branch, SPDdc, SPDac, gec, egcAc: egc(ocpd), egcMain: mainAwgF !== mainAwg ? mainAwgF : egc(mainOcpd), dcIso: { V: Math.ceil(VocMax / 100) * 100 + (VocMax > 600 ? 0 : 0), I: Math.ceil(I156 * Math.max(1, strPar) / 5) * 5 } };
   }
 
   /* ---------- Equipos sugeridos ---------- */
@@ -49,10 +55,10 @@
         [L('Conectores', 'Connectors'), L('MC4 originales de la misma marca en ambos lados (no mezclar marcas)', 'Genuine MC4 of the same brand on both sides (do not mix brands)'), 'Stäubli (MC4), Amphenol'],
         [L('Fusibles CC', 'DC fuses'), L('Tipo gPV (IEC 60269‑6), 1 000–1 500 V CC, en portafusibles seccionables', 'gPV type (IEC 60269‑6), 1,000–1,500 V DC, in disconnectable holders'), 'Mersen, Littelfuse, Eaton Bussmann'],
         [L('Seccionador CC', 'DC isolator'), L('Interruptor‑seccionador CC bajo carga (IEC 60947‑3, DC‑PV2)', 'DC load-break switch-disconnector (IEC 60947‑3, DC‑PV2)'), 'ABB, Schneider Electric, Santon'],
-        [L('Protección contra sobretensiones', 'Surge protection'), L('DPS tipo 2 en CC (IEC 61643‑31) y en CA (IEC 61643‑11)', 'Type 2 SPD on DC (IEC 61643‑31) and AC (IEC 61643‑11)'), 'DEHN, Phoenix Contact, Citel, OBO'],
+        [L('Protección contra sobretensiones', 'Surge protection'), L('DPS tipo 2 en CC (IEC 61643‑31) y tipo 1 o 2 en CA (UL 1449 / IEC 61643‑11), con MCOV según la tensión fase‑neutro (150 V en 120/240 V)', 'Type 2 SPD on DC (IEC 61643‑31) and type 1 or 2 on AC (UL 1449 / IEC 61643‑11), with MCOV per line‑neutral voltage (150 V on 120/240 V)'), 'DEHN, Phoenix Contact, Citel, OBO'],
         [L('Interruptor CA y diferencial', 'AC breaker and RCD'), L('Termomagnético para la salida del inversor; diferencial tipo A o B según el inversor', 'Thermal-magnetic breaker for the inverter output; type A or B RCD per inverter'), 'Schneider Electric, ABB, Siemens, Eaton'],
         [L('Cable CA', 'AC cable'), L('THHN/THWN‑2 en tubería (conduit) EMT o PVC', 'THHN/THWN‑2 in EMT or PVC conduit'), 'Phelps Dodge, Viakon, Southwire'],
-        [L('Puesta a tierra', 'Grounding'), L('Varilla copperweld de 5/8" × 8 pies, conductor de cobre desnudo y unión equipotencial de marcos y estructura', '5/8" × 8 ft copper-clad rod, bare copper conductor and bonding of frames and racking'), 'Erico (nVent), Galvan'],
+        [L('Puesta a tierra', 'Grounding'), L('Dos varillas copperweld de 5/8" × 8 pies separadas al menos 1,8 m, conductor de electrodo 6 AWG de cobre desnudo y unión equipotencial de marcos y estructura, conectado a la tierra existente de la casa', 'Two 5/8" × 8 ft copper-clad rods at least 6 ft apart, 6 AWG bare copper electrode conductor and bonding of frames and racking, tied to the existing building ground'), 'Erico (nVent), Galvan'],
         [L('Estructura', 'Racking'), L('Aluminio anodizado y tornillería de acero inoxidable', 'Anodized aluminum and stainless-steel hardware'), 'K2 Systems, IronRidge, Unirac, Schletter'],
         [L('Monitoreo y medición', 'Monitoring and metering'), L('Monitoreo del inversor por Wi‑Fi; medidor bidireccional instalado según el RLGIE, Art. 50', 'Inverter Wi‑Fi monitoring; bidirectional meter installed per RLGIE, Art. 50'), L('del fabricante del inversor; medidor: la distribuidora', 'inverter manufacturer; meter: the utility')]
       ]
@@ -69,7 +75,7 @@
   }
   EXT.mount = () => page('p-mount', L('Montaje e instalación', 'Mounting and installation'), L('Cómo quedaría montado el sistema que diseñaste en Inicio: equipos, recorrido de la energía, protecciones y conductores.', 'How the system you designed on Home would be installed: equipment, energy path, protections and conductors.'), 'mount');
   EXT.install = () => page('p-install', L('Normativa y equipos', 'Regulations and equipment'), L('Lo que exige la ley hondureña para tu sistema y los equipos sugeridos para instalarlo.', 'What Honduran law requires for your system and suggested equipment to install it.'), 'law');
-  let sc3 = null;
+  let sc3 = null; const BUS = { bar: 100, main: 100 };
   function render(c, kind, target) {
     const d = design(c), b = brands(), esc = A().esc, kpi = A().kpi, inv = c.inv;
     if (kind === 'mount') {
@@ -88,16 +94,24 @@
           <tr><td>${L('DPS CC', 'DC SPD')}</td><td>${L('Tipo 2', 'Type 2')}, U<sub>cpv</sub> ≥ ${d.SPDdc} V</td></tr>`}
           <tr><td>${L('Corriente máxima CA por inversor', 'Maximum AC current per inverter')}</td><td>${fx(d.Iac, 1)} A ${d.ph3 ? '(3φ)' : ''}</td></tr>
           <tr><td>${L('Interruptor CA del inversor', 'Inverter AC breaker')}</td><td>${d.ocpd} A ${d.ph3 ? '3P' : '2P'}</td></tr>
-          <tr><td>${L('Cable CA', 'AC cable')}</td><td>${d.acAwg} AWG THHN/THWN‑2 · ${L('tierra', 'ground')} ${d.egcAc} AWG</td></tr>
+          <tr><td>${L('Cable CA', 'AC cable')}${d.micro ? ` <small>(${L('troncal', 'trunk')})</small>` : ''}</td><td>${d.acAwg} AWG THHN/THWN‑2 · ${L('tierra de equipos (EGC)', 'equipment ground (EGC)')} ${d.egcAc} AWG <small>(NEC 250.122, ${d.ocpd} A)</small></td></tr>
           <tr><td>${L('Corriente CA total del sistema', 'Total system AC current')}</td><td>${fx(d.IacTot, 1)} A</td></tr>
-          <tr><td>${L('Interruptor de conexión en el tablero', 'Interconnection breaker at panelboard')}</td><td>${d.mainOcpd} A · ${L('cable', 'cable')} ${d.mainAwg} AWG · ${L('regla del 120 % de la barra (NEC 705.12)', '120 % busbar rule (NEC 705.12)')}</td></tr>
-          <tr><td>${L('DPS CA', 'AC SPD')}</td><td>${L('Tipo 2', 'Type 2')}, U<sub>c</sub> ≥ ${d.SPDac} V</td></tr>
-          <tr><td>${L('Puesta a tierra', 'Grounding')}</td><td>${L('Varilla 5/8" × 8 pies, conductor', '5/8" × 8 ft rod, conductor')} ${d.egcMain} AWG</td></tr>
+          <tr><td>${L('Interruptor de conexión en el tablero', 'Interconnection breaker at panelboard')}</td><td>${d.mainOcpd} A ${d.ph3 ? '3P' : '2P'} · ${L('cable', 'cable')} ${d.mainAwg} AWG${d.mainAwg !== d.mainAwgMin ? ` <small>(${L(`${d.mainAwgMin} AWG cumple por ampacidad; 12 AWG limita la elevación de tensión de los micros`, `${d.mainAwgMin} AWG meets ampacity; 12 AWG limits microinverter voltage rise`)})</small>` : ''} · EGC ${d.egcMain} AWG${d.mainAwg !== d.mainAwgMin ? ` <small>(${L('aumentado igual que los conductores, NEC 250.122(B)', 'upsized like the conductors, NEC 250.122(B)')})</small>` : ''}</td></tr>
+          ${d.micro || d.ocpd !== d.mainOcpd ? `<tr><td>${L('Coordinación de protecciones', 'Protection coordination')}</td><td>${L(`${d.ocpd} A (salida) y ${d.mainOcpd} A (tablero) en serie: la corriente de los inversores está limitada a ${fx(d.IacTot, 1)} A y una falla desde la red pasa por el de ${d.mainOcpd} A. El de ${d.ocpd} A actúa como seccionador visible.`, `${d.ocpd} A (output) and ${d.mainOcpd} A (panelboard) in series: inverter current is limited to ${fx(d.IacTot, 1)} A and a grid-fed fault passes through the ${d.mainOcpd} A breaker. The ${d.ocpd} A breaker acts as a visible disconnect.`)} <small>(NEC 240.21, 705.30)</small></td></tr>` : ''}
+          <tr><td>${L('Regla del 120 % de la barra', '120 % busbar rule')}</td><td><span class="busin">${L('Barra', 'Busbar')} <input class="inp" type="number" id="busBar" value="${BUS.bar}" min="40" max="1200" step="5"> A · ${L('principal', 'main')} <input class="inp" type="number" id="busMain" value="${BUS.main}" min="15" max="1200" step="5"> A</span> → ${d.mainOcpd} + ${BUS.main} = ${d.mainOcpd + BUS.main} A ${d.mainOcpd + BUS.main <= 1.2 * BUS.bar ? `≤ ${fx(1.2 * BUS.bar, 0)} A <span class="badge ok">${L('cumple', 'complies')}</span>` : `> ${fx(1.2 * BUS.bar, 0)} A <span class="badge bad">${L('no cumple', 'does not comply')}</span>`} · ${L('interruptor FV en el extremo opuesto al principal', 'PV breaker at the opposite end from the main')} <small>(NEC 705.12(B)(3)(2))</small></td></tr>
+          <tr><td>${L('DPS CA', 'AC SPD')}</td><td>${L('Tipo 1 o 2, listado UL 1449', 'Type 1 or 2, UL 1449 listed')} · MCOV ≥ ${d.SPDac.ln} V ${L('fase‑neutro', 'line‑neutral')} (${L('o', 'or')} ≥ ${d.SPDac.ll} V ${L('fase‑fase', 'line‑line')}) · ${d.SPDac.sys} <small>(NEC 230.67, 242)</small></td></tr>
+          <tr><td>${L('Puesta a tierra: electrodos', 'Grounding: electrodes')}</td><td>${L('2 varillas 5/8" × 8 pies separadas ≥ 1,8 m (o 1 varilla con ≤ 25 Ω medidos), unidas al sistema de electrodos de la acometida existente', '2 × 5/8" × 8 ft rods spaced ≥ 6 ft (or 1 rod measuring ≤ 25 Ω), bonded to the existing service grounding electrode system')} <small>(NEC 250.52, 250.53(A)(2), 250.50, 690.47)</small></td></tr>
+          <tr><td>${L('Conductor del electrodo (GEC)', 'Grounding electrode conductor (GEC)')}</td><td>${d.gec} AWG Cu ${L('desnudo', 'bare')} (${L('8 AWG solo dentro de tubería', '8 AWG only in conduit')}) <small>(NEC 250.66(A), 250.64(B))</small></td></tr>
+          <tr><td>${L('Tierra de equipos (EGC)', 'Equipment grounding (EGC)')}</td><td>${d.egcAc} AWG ${L(`en el circuito de ${d.ocpd} A`, `on the ${d.ocpd} A circuit`)} · ${d.egcMain} AWG ${L(`en el de ${d.mainOcpd} A`, `on the ${d.mainOcpd} A one`)} · ${L('unión de marcos y estructura', 'bonding of frames and racking')} <small>(NEC 250.122, 690.43)</small></td></tr>
+          ${d.micro ? `<tr><td>${L('Apagado rápido', 'Rapid shutdown')}</td><td>${L('Cumplido por los microinversores (verificar el listado del modelo); placa de apagado rápido en la acometida', 'Met by the microinverters (check the model listing); rapid shutdown label at the service')} <small>(NEC 690.12, 690.56(C))</small></td></tr>` : `<tr><td>${L('Apagado rápido', 'Rapid shutdown')}</td><td>${L('Requerido en techos: optimizadores o dispositivos MLPE listados, o inversor con función certificada', 'Required on roofs: listed optimizers or MLPE devices, or inverter with certified function')} <small>(NEC 690.12)</small></td></tr>`}
+          <tr><td>${L('Placas y directorio', 'Labels and directory')}</td><td>${L('Directorio de fuentes en el tablero y el medidor; aviso de doble fuente junto al interruptor FV', 'Source directory at the panelboard and meter; dual-source warning next to the PV breaker')} <small>(NEC 705.10, 705.12(B)(3), 690.56)</small></td></tr>
+          <tr><td>${L('Voltaje en frío del panel', 'Panel cold voltage')}</td><td>${fx(d.micro ? d.VocMax : d.VocMax / Math.max(1, d.s.s), 1)} V ${L('por panel con T<sub>mín</sub> del clima − 2 °C de margen', 'per panel at weather T<sub>min</sub> − 2 °C margin')}${d.micro ? ` ≤ ${fx(inv.Vdcmax, 0)} V` : ''}</td></tr>
         </tbody></table></div><p class="note">${L('Valores orientativos para un anteproyecto. El diseño final debe verificar las fichas técnicas (fusible máximo en serie del módulo, corrientes del inversor) y lo firma un ingeniero electricista colegiado.', 'Indicative values for a preliminary design. The final design must check the datasheets (module maximum series fuse, inverter currents) and be signed by a licensed electrical engineer.')}</p></div>
-        <div class="card"><h3>${L('Resumen del sistema', 'System summary')}</h3><div class="kpis">${kpi(L('Paneles', 'Panels'), c.n)}${kpi(L('Potencia', 'Power'), fx(c.kWp, 2), 'kWp')}${kpi(L('Inversor', 'Inverter'), c.nInv + ' ×', esc(inv.name.split(' (')[0]))}${kpi(L('Potencia CA', 'AC power'), fx(c.kWac, 2), 'kW')}</div>
+        <div class="card"><h3>${L('Resumen del sistema', 'System summary')}</h3><div class="kpis">${kpi(L('Paneles', 'Panels'), c.n)}${kpi(L('Potencia', 'Power'), fx(c.kWp, 2), 'kWp')}${kpi(L('Inversor', 'Inverter'), c.nInv + ' ×', esc(inv.name.split(' (')[0]))}${kpi(L('Potencia CA', 'AC power'), fx(c.kWac, 2), 'kW', 'exact')}${kpi(L('Relación CC/CA', 'DC/AC ratio'), fx(c.kWp / Math.max(c.kWac, 1e-9), 2), '', 'exact')}</div>${c.kWp / c.kWac > 1.35 ? `<p class="note">${L(`Con una relación CC/CA de ${fx(c.kWp / c.kWac, 2)}, el inversor limitará la potencia en las horas de más sol (recorte). Es un diseño válido, pero la pérdida debe documentarse; con un panel de 440 W y un micro de 290 VA ronda el 4 % de la energía anual en Tegucigalpa.`, `With a DC/AC ratio of ${fx(c.kWp / c.kWac, 2)}, the inverter will limit power at peak sun hours (clipping). It is a valid design, but the loss should be documented; with a 440 W panel and a 290 VA micro it is about 4 % of annual energy in Tegucigalpa.`)}</p>` : ''}
           <p class="note">${L('Para cambiar el diseño, vuelve a Inicio. Las marcas sugeridas y la revisión legal están en la última pestaña.', 'To change the design, go back to Home. Suggested brands and the legal review are in the last tab.')}</p><div class="btns" style="margin-top:12px"><button class="btn" data-go3="home">${L('← Cambiar el diseño', '← Change the design')}</button><button class="btn pri" data-go3="install">${L('Normativa y equipos →', 'Regulations and equipment →')}</button></div></div>
       </div>`;
       $(target).querySelectorAll('[data-go3]').forEach(x => x.onclick = () => A().go(x.dataset.go3));
+      [['busBar', 'bar'], ['busMain', 'main']].forEach(([id, k]) => { const i = $(id); if (i) i.onchange = () => { const v = +i.value; if (v > 0) BUS[k] = v; setTimeout(() => render(c, kind, target), 0); }; });
       drawSLD(c, d); init3d(c, d); return;
     }
     const law = EXT.lawChecks(c);
@@ -116,14 +130,14 @@
   /* ---------- Diagrama unifilar (SVG) ---------- */
   function drawSLD(c, d) {
     const esc = A().esc, m = c.m, inv = c.inv, short = s => s.replace(/Co\., Ltd\.|Inc\.|Green Energy Technology|Solar /g, '').trim();
-    const W = 1320, H = 330, y = 150;
+    const W = 1320, H = 370, y = 150;
     let h = `<svg viewBox="-60 0 ${W + 60} ${H}" width="${W + 60}" style="min-width:1140px;width:100%;height:auto;font-family:var(--sans)" role="img" aria-label="${L('Diagrama unifilar', 'Single-line diagram')}">`;
     const T = (x, yy, t, o = {}) => `<text x="${x}" y="${yy}" text-anchor="${o.a || 'middle'}" font-size="${o.s || 12.5}" font-weight="${o.w || 500}" fill="${o.c || 'var(--ink)'}">${t}</text>`;
     const line = (x1, x2, col = 'var(--ink2)', dash = '') => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${col}" stroke-width="2.2" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`;
     // arreglo FV
     h += `<g>${[0, 1, 2].map(i => `<rect x="${20 + i * 10}" y="${y - 40 + i * 10}" width="70" height="50" rx="3" fill="var(--surface)" stroke="var(--s4)" stroke-width="2"/><line x1="${20 + i * 10}" y1="${y - 40 + i * 10}" x2="${90 + i * 10}" y2="${y + 10 + i * 10}" stroke="var(--s4)"/>`).join('')}</g>`;
-    h += T(65, y - 62, L('Arreglo FV', 'PV array'), { w: 700, s: 14 }) + T(65, y + 82, `${c.n} × ${esc(short(m.name))}`, { s: 11, w: 600 }) + T(65, y + 98, `${fx(c.kWp, 2)} kWp`, { s: 11.5, c: 'var(--muted)' });
-    h += T(65, y + 114, d.micro ? L('1 microinversor por panel', '1 microinverter per panel') : `${c.nInv > 1 ? c.nInv + ' × ' : ''}${d.s.ns} × ${d.s.s} ${L('en serie', 'in series')}`, { s: 11.5, c: 'var(--muted)' });
+    h += T(65, y - 62, L('Arreglo FV', 'PV array'), { w: 700, s: 14 }) + (() => { const parts = short(m.name).split(' · '), l1 = `${c.n} × ${esc(parts[0])}`, l2 = esc(parts.slice(1).join(' · ')); return T(65, y + 82, l1, { s: 11, w: 600 }) + (l2 ? T(65, y + 96, l2, { s: 10.5, c: 'var(--muted)' }) : ''); })() + T(65, y + 112, `${fx(c.kWp, 2)} kWp`, { s: 11.5, c: 'var(--muted)' });
+    h += T(65, y + 128, d.micro ? L('1 microinversor por panel', '1 microinverter per panel') : `${c.nInv > 1 ? c.nInv + ' × ' : ''}${d.s.ns} × ${d.s.s} ${L('en serie', 'in series')}`, { s: 11.5, c: 'var(--muted)' });
     let x = 125;
     const cab = (x1, x2, t1, t2, col) => line(x1, x2, col) + T((x1 + x2) / 2, y - 10, t1, { s: 11, c: 'var(--muted)' }) + (t2 ? T((x1 + x2) / 2, y + 22, t2, { s: 11, c: 'var(--muted)' }) : '');
     const boxEl = (x0, w, title, lines, col) => `<rect x="${x0}" y="${y - 45}" width="${w}" height="90" rx="8" fill="var(--surface2)" stroke="${col}" stroke-width="2"/>` + T(x0 + w / 2, y - 22, title, { w: 700, s: 13 }) + lines.map((t, i) => T(x0 + w / 2, y + i * 16, t, { s: 11.5, c: 'var(--muted)' })).join('');
@@ -131,12 +145,18 @@
       h += cab(x, 200, L('CC +/−', 'DC +/−'), `${d.dcAwg} AWG PV`, 'var(--s2)');
       h += boxEl(200, 150, L('Caja de CC', 'DC box'), [d.fuse ? `gPV ${d.fuse} A` : L('sin fusibles', 'no fuses'), `DPS CC ${d.SPDdc} V`, `${L('Seccionador', 'Isolator')} ${d.dcIso.I} A`], 'var(--s2)');
       h += cab(350, 420, L('CC', 'DC'), `${fx(d.VocMax, 0)} V máx.`, 'var(--s2)');
-    } else h += cab(x, 420, L('CA (cable troncal)', 'AC (trunk cable)'), `${d.branch.n} × 20 A`, 'var(--s1)');
-    h += boxEl(420, 180, L('Inversor', 'Inverter'), [`${c.nInv} × ${esc(inv.name.split(' (')[0])}`, `${fx(c.kWac, 2)} kW · ${inv.Vac} V${d.ph3 ? ' 3φ' : ''}`, L('anti‑isla · MPPT', 'anti‑islanding · MPPT')], 'var(--s5)');
+    } else {
+      // un microinversor debajo de cada panel
+      h += [0, 1, 2].map(i => `<rect x="${78 + i * 10}" y="${y - 2 + i * 10}" width="22" height="14" rx="2" fill="var(--s5)" opacity=".85"/><text x="${89 + i * 10}" y="${y + 8 + i * 10}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">µ</text>`).join('');
+      h += cab(x, 420, L('CA (cable troncal 12 AWG)', 'AC (12 AWG trunk cable)'), `${d.branch.n} × ${L('circuito', 'circuit')} 20 A`, 'var(--s1)');
+    }
+    h += d.micro
+      ? boxEl(420, 180, L('Microinversores', 'Microinverters'), [`${c.nInv} × ${esc(inv.name.split(' (')[0])}`, `${L('1 por panel', '1 per panel')} · ${fx(c.kWac, 2)} kW · ${inv.Vac} V`, L('anti‑isla · apagado rápido', 'anti‑islanding · rapid shutdown')], 'var(--s5)')
+      : boxEl(420, 180, L('Inversor', 'Inverter'), [`${c.nInv} × ${esc(inv.name.split(' (')[0])}`, `${fx(c.kWac, 2)} kW · ${inv.Vac} V${d.ph3 ? ' 3φ' : ''}`, L('anti‑isla · MPPT', 'anti‑islanding · MPPT')], 'var(--s5)');
     // símbolo de inversor
     h += `<g transform="translate(588,${y - 40})"><rect width="0" height="0"/></g>`;
     h += cab(600, 680, L('CA', 'AC'), `${d.acAwg} AWG`, 'var(--s1)');
-    h += boxEl(680, 150, L('Protección CA', 'AC protection'), [`${L('Interruptor', 'Breaker')} ${d.ocpd} A ${d.ph3 ? '3P' : '2P'}`, `DPS CA ${d.SPDac} V`, L('Seccionador visible', 'Visible disconnect')], 'var(--s1)');
+    h += boxEl(680, 150, L('Protección CA', 'AC protection'), [`${L('Interruptor', 'Breaker')} ${d.ocpd} A ${d.ph3 ? '3P' : '2P'}`, `DPS CA ${d.SPDac.ln} V (F‑N)`, L('Seccionador visible', 'Visible disconnect')], 'var(--s1)');
     h += cab(830, 900, L('CA', 'AC'), `${d.mainAwg} AWG`, 'var(--s1)');
     h += boxEl(900, 150, L('Tablero principal', 'Main panelboard'), [`${L('Interruptor FV', 'PV breaker')} ${d.mainOcpd} A`, L('Cargas de la casa', 'Building loads'), L('Barra de tierra', 'Ground bar')], 'var(--s3)');
     h += cab(1050, 1110, '', '', 'var(--s1)');
@@ -147,9 +167,10 @@
     h += `<circle cx="1235" cy="${y - 10}" r="18" fill="none" stroke="var(--ink2)" stroke-width="2"/><circle cx="1235" cy="${y + 12}" r="18" fill="none" stroke="var(--ink2)" stroke-width="2"/>` + T(1235, y - 42, L('Red ENEE', 'ENEE grid'), { w: 700, s: 13 }) + T(1235, y + 50, d.ph3 ? '480 V 3φ' : '120/240 V', { s: 11.5, c: 'var(--muted)' }) + T(1235, y + 66, '13,8 kV', { s: 11.5, c: 'var(--muted)' });
     h += `<line x1="1235" y1="${y - 28}" x2="1235" y2="${y - 34}" stroke="var(--ink2)" stroke-width="2"/>`;
     // tierra
-    h += `<line x1="65" y1="${y + 125}" x2="975" y2="${y + 125}" stroke="var(--s3)" stroke-width="1.6" stroke-dasharray="6 4"/>` + [65, 275, 510, 755, 975].map(xx => `<line x1="${xx}" y1="${y + (xx === 65 ? 118 : 45)}" x2="${xx}" y2="${y + 125}" stroke="var(--s3)" stroke-width="1.4" stroke-dasharray="4 3"/>`).join('');
-    h += `<g transform="translate(975,${y + 125})"><line x1="0" y1="0" x2="0" y2="22" stroke="var(--s3)" stroke-width="2"/><line x1="-14" y1="22" x2="14" y2="22" stroke="var(--s3)" stroke-width="2"/><line x1="-9" y1="28" x2="9" y2="28" stroke="var(--s3)" stroke-width="2"/><line x1="-4" y1="34" x2="4" y2="34" stroke="var(--s3)" stroke-width="2"/></g>`;
-    h += T(520, y + 145, L(`Puesta a tierra y unión equipotencial · conductor ${d.egcMain} AWG · varilla 5/8" × 8 pies`, `Grounding and bonding · ${d.egcMain} AWG conductor · 5/8" × 8 ft rod`), { s: 11.5, c: 'var(--s3)' });
+    h += `<line x1="65" y1="${y + 140}" x2="975" y2="${y + 140}" stroke="var(--s3)" stroke-width="1.6" stroke-dasharray="6 4"/>` + [65, 275, 510, 755, 975].map(xx => `<line x1="${xx}" y1="${y + (xx === 65 ? 134 : 45)}" x2="${xx}" y2="${y + 140}" stroke="var(--s3)" stroke-width="1.4" stroke-dasharray="4 3"/>`).join('');
+    const rod = xx => `<g transform="translate(${xx},${y + 140})"><line x1="0" y1="0" x2="0" y2="22" stroke="var(--s3)" stroke-width="2"/><line x1="-14" y1="22" x2="14" y2="22" stroke="var(--s3)" stroke-width="2"/><line x1="-9" y1="28" x2="9" y2="28" stroke="var(--s3)" stroke-width="2"/><line x1="-4" y1="34" x2="4" y2="34" stroke="var(--s3)" stroke-width="2"/></g>`;
+    h += `<line x1="975" y1="${y + 140}" x2="1045" y2="${y + 140}" stroke="var(--s3)" stroke-width="2.4"/>` + rod(1010) + rod(1045) + T(1028, y + 187, `GEC ${d.gec} AWG · 2 × 5/8" × 8'`, { s: 10.5, c: 'var(--s3)', w: 600 }) + T(1028, y + 201, L('≥ 1,8 m · unidas a la tierra de la acometida', '≥ 6 ft · bonded to service ground'), { s: 10, c: 'var(--s3)' });
+    h += T(520, y + 160, L(`Tierra de equipos (EGC): ${d.egcAc} AWG en el circuito de ${d.ocpd} A · ${d.egcMain} AWG en el de ${d.mainOcpd} A · unión de marcos y estructura`, `Equipment grounding (EGC): ${d.egcAc} AWG on the ${d.ocpd} A circuit · ${d.egcMain} AWG on the ${d.mainOcpd} A one · frame and racking bonding`), { s: 11.5, c: 'var(--s3)' });
     h += '</svg>';
     $('sld2').innerHTML = h;
   }
