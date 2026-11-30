@@ -92,12 +92,6 @@ Interactive simulator of a stand-alone photovoltaic system, from a single cell u
 
 No installation needed: open the link. To use it offline, download the whole repository and open `index.html`. Use the **ES / EN** button in the top-right corner to switch languages.
 
-## Autores
-
-- Claudia Figueroa
-- Dennis Johan López
-- M.Sc. Daniel Flores
-
 ## Licencia
 
-© 2026 Claudia Figueroa, Dennis Johan López y M.Sc. Daniel Flores. **Todos los derechos reservados.** El código se muestra solo como referencia: no se permite copiarlo, modificarlo ni redistribuirlo sin autorización escrita de los autores. Ver [LICENSE](LICENSE).
+© 2026 Los autores del Simulador de Sistemas Fotovoltaicos. **Todos los derechos reservados.** El código se muestra solo como referencia: no se permite copiarlo, modificarlo ni redistribuirlo sin autorización escrita de los autores. Ver [LICENSE](LICENSE).

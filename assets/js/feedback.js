@@ -1,4 +1,4 @@
-/* © 2026 Claudia Figueroa, Dennis Johan López y M.Sc. Daniel Flores · Simulador de Sistemas Fotovoltaicos. Todos los derechos reservados. Prohibida su copia, modificación o redistribución sin autorización escrita. */
+/* © 2026 Simulador de Sistemas Fotovoltaicos (simuladorfotovoltaico.online). Todos los derechos reservados. Prohibida su copia, modificación o redistribución sin autorización escrita. */
 /* =====================================================================
    Opiniones y sugerencias: formulario, valoraciones y comentarios publicados.
    - La pestaña "Opiniones y sugerencias" tiene el formulario y los comentarios.

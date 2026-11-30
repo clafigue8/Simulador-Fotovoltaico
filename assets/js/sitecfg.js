@@ -1,4 +1,4 @@
-/* © 2026 Claudia Figueroa, Dennis Johan López y M.Sc. Daniel Flores · Simulador de Sistemas Fotovoltaicos. Todos los derechos reservados. Prohibida su copia, modificación o redistribución sin autorización escrita. */
+/* © 2026 Simulador de Sistemas Fotovoltaicos (simuladorfotovoltaico.online). Todos los derechos reservados. Prohibida su copia, modificación o redistribución sin autorización escrita. */
 /* =====================================================================
    Configuración del sitio administrable desde el panel (admin.html).
    - Valores por defecto (los originales del simulador).
@@ -32,7 +32,8 @@
     textos: {
       titulo: { es: 'Simulador de Sistemas Fotovoltaicos', en: 'Photovoltaic System Simulator' },
       subtitulo: { es: 'Sistemas fotovoltaicos residenciales e industriales · Seminario de Investigación, Ingeniería Eléctrica UNAH', en: 'Residential and industrial PV systems · Research Seminar, Electrical Engineering, UNAH' },
-      autores: 'Claudia Figueroa · Dennis Johan López · M.Sc. Daniel Flores'
+      autores: '',
+      mostrarAutores: false   // los nombres de los autores no se muestran en el sitio
     },
     aviso: { on: false, tipo: 'info', es: '', en: '' },
     // Mensaje emergente al abrir el sitio (una vez por visita)
