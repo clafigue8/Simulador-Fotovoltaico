@@ -634,7 +634,8 @@
         </div>
         <div class="card"><h3>${L('Curvas de descarga del banco', 'Bank discharge curves')}</h3><p class="sub">${L('Voltaje en bornes según la profundidad de descarga para distintas corrientes (C/n).', 'Terminal voltage versus depth of discharge for different currents (C/n).')}</p>${chartBox('cBat', 'h380', 'curvas-descarga')}</div>
       </div>
-      <div class="card" style="margin-top:24px"><h3>${L('Comparación de tecnologías para este sistema', 'Technology comparison for this system')}</h3><p class="sub">${L('Mismo voltaje del banco; capacidad ajustada para la misma energía útil.', 'Same bank voltage; capacity adjusted for the same usable energy.')}</p><div class="tscroll" id="batCmp"></div></div>`;
+      <div class="card" style="margin-top:24px"><h3>${L('Comparación de tecnologías para este sistema', 'Technology comparison for this system')}</h3><p class="sub">${L('Mismo voltaje del banco; capacidad ajustada para la misma energía útil.', 'Same bank voltage; capacity adjusted for the same usable energy.')}</p><div class="tscroll" id="batCmp"></div></div>
+      <div id="bessBox" style="margin-top:24px"></div>`;
     $('p-bat').querySelectorAll('[data-bat]').forEach(x => x.onclick = () => { S.bat.id = x.dataset.bat; DAY = YEAR = null; refresh(); pageBat(); });
     bindFields($('p-bat'), () => { DAY = YEAR = null; refresh(); pageBat(); });
     bindExports($('p-bat'));
@@ -648,6 +649,7 @@
     $('batCmp').innerHTML = `<table class="t"><thead><tr><th>${L('Tecnología', 'Technology')}</th><th>${L('Capacidad', 'Capacity')}</th><th>${L('Energía total', 'Total energy')}</th><th>${L('Peso', 'Weight')}</th><th>${L('Ciclos a la DoD', 'Cycles at DoD')}</th><th>${L('Eficiencia', 'Efficiency')}</th><th>${L('Vida calendario', 'Calendar life')}</th></tr></thead><tbody>
       ${SYS.BATTERIES.filter((x, i, a) => a.findIndex(y => y.tech === x.tech) === i).map(x => { const Q = Euse * 1000 / (bm.Vn * x.dod), units = Math.ceil(Q / x.C) * Math.max(1, Math.round(bm.Vn / x.V)); return `<tr class="${x.tech === b.tech ? 'sel' : ''}"><td>${techN[x.tech]}</td><td class="num">${fx(Q, 0)} Ah</td><td class="num">${fx(Q * bm.Vn / 1000, 1)} kWh</td><td class="num">≈ ${fx(units * x.mass, 0)} kg</td><td class="num">${x.cyc} @ ${fx(x.cycDod * 100, 0)} %</td><td class="num">${fx(x.eta * 100, 0)} %</td><td class="num">${x.life} ${L('años', 'yr')}</td></tr>`; }).join('')}
       </tbody></table><p class="note">${L('Valores típicos de catálogo de fabricantes para cada tecnología; consulta la hoja técnica del modelo exacto antes de dimensionar.', 'Typical manufacturer catalog values for each technology; check the exact model datasheet before sizing.')}</p>`;
+    if (window.PAGES_EXT && window.PAGES_EXT.bessBox) window.PAGES_EXT.bessBox($('bessBox'));
   }
 
   /* ======================= Página 5: Conversión y distribución ======================= */
@@ -688,6 +690,7 @@
           <div style="margin-top:12px">${chartBox('cLoad', 'h260', 'perfil-carga')}</div>
         </div>
       </div>
+      <div id="ccBox" style="margin-top:24px"></div>
       <div class="card" style="margin-top:24px"><h3>${L('Conductores y línea de distribución', 'Conductors and distribution line')}</h3><p class="sub">${L('Resistencia de ida y vuelta con corrección por temperatura. Recomendación: caída ≤ 3 % en CC y en la línea de distribución; ampacidad ≥ 125 % de la corriente (NEC).', 'Round-trip resistance with temperature correction. Recommendation: drop ≤ 3 % on DC and on the distribution line; ampacity ≥ 125 % of current (NEC).')}</p>
         <div class="tscroll"><table class="t"><thead><tr><th>${L('Tramo', 'Segment')}</th><th>${L('Longitud', 'Length')} (m)</th><th>${L('Calibre', 'Gauge')}</th><th>${L('Material', 'Material')}</th><th>I (A)</th><th>V (V)</th><th>ΔV</th><th>${L('Pérdida', 'Loss')}</th><th>${L('Ampacidad', 'Ampacity')}</th><th>${L('Sugerido', 'Suggested')}</th></tr></thead><tbody>
         ${segs.map(([k, lab, I, V, lim]) => { const w = S.wires[k], c = SYS.wireCheck(w, I, V, 50), sug = SYS.wireSuggest(w, I, V, lim, 50); return `<tr><td>${lab}</td><td><input class="inp" style="width:90px" type="number" data-p="wires.${k}.len" value="${w.len}" min="0.5" max="3000" step="0.5"></td><td><select class="inp" style="width:150px;font-family:var(--sans)" data-p="wires.${k}.awg">${awgOpts.map(([g, t]) => `<option value="${g}" ${g === w.awg ? 'selected' : ''}>${t}</option>`).join('')}</select></td><td><select class="inp" style="width:110px;font-family:var(--sans)" data-p="wires.${k}.mat">${matOpts.map(([g, t]) => `<option value="${g}" ${g === w.mat ? 'selected' : ''}>${t}</option>`).join('')}</select></td><td class="num">${fx(I, 1)}</td><td class="num">${fx(V, 0)}</td><td class="num"><span class="badge ${c.dVpct <= lim ? 'ok' : c.dVpct <= 2 * lim ? 'warn' : 'bad'}">${fx(c.dVpct, 2)} %</span></td><td class="num">${fx(c.Ploss, 1)} W</td><td class="num"><span class="badge ${c.amp >= 1.25 * I ? 'ok' : 'bad'}">${fx(c.amp, 0)} A</span></td><td class="num">${sug} AWG</td></tr>`; }).join('')}
@@ -717,6 +720,7 @@
     const c120 = SYS.wireCheck(wl, Pld / (120 * S.load.pf), 120, 50), c240 = SYS.wireCheck(wl, Pld / (240 * S.load.pf), 240, 50);
     $('lineK').innerHTML = kpi(L(`Pérdida a 120 V (${wl.len} m)`, `Loss at 120 V (${wl.len} m)`), fx(c120.Ploss / Pld * 100, 2), '%') + kpi(L(`Pérdida a 240 V (${wl.len} m)`, `Loss at 240 V (${wl.len} m)`), fx(c240.Ploss / Pld * 100, 2), '%', 'ok');
     drawSLD();
+    if (window.PAGES_EXT && window.PAGES_EXT.ccBox) window.PAGES_EXT.ccBox($('ccBox'));
   }
   function drawSLD() {
     if (!$('sld') || !OP) return;
@@ -874,6 +878,7 @@
     if (window.SITECFG) window.SITECFG.paint();
     applyModule(); compute(); renderTabs(); renderSummary(); renderPage();
   }
+  if (window.PAGES_EXT) { window.PAGES_EXT.refreshBat = () => { DAY = YEAR = null; pageBat(); }; window.PAGES_EXT.refreshConv = () => { DAY = YEAR = null; pageConv(); }; }
   window.APP = { S, get LANG() { return LANG; }, L, fx, esc, css, kpi, chartBox, bindExports, go, refresh: () => refresh(), applyModule, loadTmy, useTmy, CITIES, renderSummary };
   window.addEventListener('resize', () => { if (S.tab === 'iv') { drawIV(); renderValidation(); } if (S.tab === 'sim') { drawDay(); drawYear(); } if (S.tab === 'site') drawMonthly(); if (S.tab === 'bat' || S.tab === 'conv' || S.tab === 'grid') renderPage(); });
   document.querySelectorAll('.lang button').forEach(b => b.onclick = () => setLang(b.dataset.lang));
