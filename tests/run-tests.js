@@ -72,6 +72,13 @@ const k3 = X.sizeCond(1.25 * 14.05, 0, 36 + 33, 2);
 T('Mismo string en tubería sobre techo (+33 °C) → calibre mayor', ['10', '8'].includes(k3.g), `${k3.g} AWG (Ft ${k3.Ft})`);
 const k4 = X.sizeCond(1.25 * 14.05, 0, 36, 8);
 T('Mismo string con 8 conductores en tubería (Fa 0.70) → calibre ≥ 12 AWG', ['12', '10', '8'].includes(k4.g) && k4.Fa === 0.7, `${k4.g} AWG`);
+// 12) Circuito de baterías de un sistema híbrido (Sol‑Ark 8K con 2 × LFP 48 V)
+{ const inv = window.INVERTERS_GRID.find(v => /Sol-Ark/.test(v.name)), b = SYS.BATTERIES.find(x => x.id === 'lfp48');
+  const cH = { m: mods[3], inv, n: 6, nInv: 1, kWp: 1.8, kWac: inv.Paco / 1000, perInv: 6, strings: { s: 6, ns: 1, VocC: 250 }, Tmin: 11, Tmax: 30, bes: { ns: 1, np: 2, b, E0: 10.24 } };
+  const dH = X.design(cH), Iexp = inv.Paco / (0.95 * b.Vcut);
+  T('Batería: I = P / (0.95 · V_mín) y protección ≥ 1.25·I', Math.abs(dH.bat.I - Iexp) < 1e-6 && dH.bat.ocpd >= 1.25 * Iexp, `I = ${dH.bat.I.toFixed(1)} A, protección ${dH.bat.ocpd} A, ${dH.bat.cond.g} AWG`);
+  T('Conductor de baterías cumple A75 ≥ 1.25·I y está protegido', dH.bat.cond.a75 >= 1.25 * dH.bat.I && Math.min(dH.bat.cond.corr, dH.bat.cond.a75) >= dH.bat.ocpd * 0.95, `${dH.bat.cond.g}`);
+  T('Diseño híbrido usa su propio diagrama', dH.hybrid === true, ''); }
 T('Nunca 14 AWG con protección > 15 A (240.4(D))', X.sizeCond(5, 20, 30, 2).g !== '14', X.sizeCond(5, 20, 30, 2).g + ' AWG');
 
 SOLAR.loadTMY('tgu').then(tmy => {

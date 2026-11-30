@@ -18,7 +18,9 @@
   const GASPROF = [.4, .35, .35, .35, .4, .6, .85, .95, 1, 1, 1, 1, 1, 1, 1, 1, 1, .95, .9, .85, .75, .6, .5, .45];
   const HOME = {
     kind: 'res', kwh: 350, bills: [350, 350, 350], dmax: 0, cover: 0.9, fmt: 'res', modId: null, invIdx: 'auto', tilt: 20, az: 180,
-    volt: 'bt', cost: { ...COST }, fx: SC.fx, lossDC: SC.ley.perdidas, mount: 'free', lawPct: SC.ley.limite, tar: { ...TARIFF.res }, wx: 'tmy', date: null, hour: 10.5, month: 3, day: 15, farmMW: 5, price: 111.27
+    volt: 'bt', cost: { ...COST }, fx: SC.fx, lossDC: SC.ley.perdidas, mount: 'free', lawPct: SC.ley.limite, tar: { ...TARIFF.res }, wx: 'tmy', date: null, hour: 10.5, month: 3, day: 15, farmMW: 5, price: 111.27,
+    // sistema híbrido: banco de baterías con autoconsumo y reserva para respaldo
+    bes: { on: false, id: 'lfp48', np: 2, reserve: 30, crit: 1.0, cost: null }
   };
   let scene = null, calc = null, anim = 0, lastT = 0;
 
@@ -50,7 +52,7 @@
   /* ---------- Temperatura de celda según el montaje (modelo de Faiman, coeficientes de PVGIS) ---------- */
   // Estructura libre: el modelo del sitio (Faiman, U0 = 25, U1 = 6.84). Sobre el techo con poca ventilación
   // ("building integrated" en PVGIS): U0 = 20.0 W/(m²·K), U1 = 0.
-  function cellTc(w) { return HOME.mount === 'roof' ? w.Ta + w.poa.poa / 20.0 : w.Tc; }
+  function cellTc(w) { return HOME.mount === 'roof' ? window.SOLAR.cellTemp('faiman-roof', w.Ta, w.poa.poa, w.ws) : w.Tc; }   // un solo modelo térmico (solar.js)
 
   /* ---------- Cálculo principal ---------- */
   function compute() {
@@ -105,7 +107,7 @@
     let autoInv = null;
     if (HOME.invIdx === 'auto') {
       let best = null;
-      invs().filter(x => x.v.type !== 'hybrid' && !x.v.noAuto).forEach(x => { const z = sizeFor(x.v), pl = plan(x.v, z.ni), sc = (pl.ok ? 0 : 100) + Math.abs(z.dcac - 1.15) + (z.kWac > dmax ? 10 + z.kWac - dmax : 0) + (z.ni > 1 && x.v.type !== 'micro' ? (z.ni - 1) * 0.08 : 0) + (x.v.type === 'micro' ? 0.12 + (n - z.ni) / n * 3 : 0); if (!best || sc < best.sc) best = { sc, i: x.i }; });
+      invs().filter(x => (HOME.bes.on && !isFarm() ? x.v.type === 'hybrid' : x.v.type !== 'hybrid') && !x.v.noAuto).forEach(x => { const z = sizeFor(x.v), pl = plan(x.v, z.ni), sc = (pl.ok ? 0 : 100) + Math.abs(z.dcac - 1.15) + (z.kWac > dmax ? 10 + z.kWac - dmax : 0) + (z.ni > 1 && x.v.type !== 'micro' ? (z.ni - 1) * 0.08 : 0) + (x.v.type === 'micro' ? 0.12 + (n - z.ni) / n * 3 : 0); if (!best || sc < best.sc) best = { sc, i: x.i }; });
       autoInv = best.i;
     }
     const inv = window.INVERTERS_GRID[HOME.invIdx === 'auto' ? autoInv : HOME.invIdx];
@@ -122,6 +124,18 @@
     // 4) producción horaria en CA, autoconsumo y excedentes
     const mon = Array.from({ length: 12 }, () => ({ pv: 0, load: 0, self: 0, exp: 0, imp: 0 }));
     let d = 1, mo = 0, acc = 0, peakExp = 0, peakPV = 0, clipE = 0;
+    // banco de baterías (modo híbrido). Supuestos declarados en la interfaz:
+    //  - banco de 48 V nominales (ns = 48 / V de la batería), np ramas en paralelo
+    //  - η de carga = η de descarga = √(η ida y vuelta de la tecnología) × 0.96 de conversión del inversor híbrido
+    //  - potencia máxima = C‑rate típico × energía nominal (LFP 0.5 C; plomo 0.2 C) y ≤ potencia del inversor
+    let bes = null;
+    if (HOME.bes.on) {
+      const b = window.SYS.BATTERIES.find(x => x.id === HOME.bes.id) || window.SYS.BATTERIES[0];
+      const ns = Math.max(1, Math.round(48 / b.V)), np = Math.max(1, HOME.bes.np), E0 = b.V * ns * b.C * np / 1000, Eu = E0 * b.dod;
+      const etaB = Math.sqrt(b.eta), etaC = etaB * 0.96, cr = b.tech === 'LFP' ? 0.5 : 0.2, Pmax = Math.min(cr * E0, nInv * inv.Paco / 1000);
+      const Eres = Eu * HOME.bes.reserve / 100;
+      bes = { b, ns, np, E0, Eu, Eres, etaC, cr, Pmax, E: Eres + (Eu - Eres) / 2, ch: 0, dis: 0, hybridInv: inv.type === 'hybrid' };
+    }
     for (let k = 0; k < 8760; k++) {
       d = Math.floor(k / 24) + 1; while (d > acc + md[mo]) { acc += md[mo]; mo++; }
       const h = k % 24;
@@ -129,7 +143,11 @@
       const Pac = sandia(inv, Pdc) * nInv / 1000;               // kW
       clipE += Math.max(0, sandiaRaw(inv, Pdc) * nInv / 1000 - Pac); // energía perdida por el límite CA del inversor (kWh)
       const load = HOME.kwh / md[mo] * prof[h] / psum * (12 / 12);  // kWh en la hora
-      const self = Math.min(Pac, load), ex = Pac - self, im = load - self;
+      let self = Math.min(Pac, load), ex = Pac - self, im = load - self;
+      if (bes) {   // despacho: excedente → carga la batería; déficit → descarga hasta la reserva de respaldo
+        if (ex > 0) { const c = Math.min(ex, bes.Pmax, (bes.Eu - bes.E) / bes.etaC); bes.E += c * bes.etaC; bes.ch += c; ex -= c; }
+        else if (im > 0) { const q = Math.min(im, bes.Pmax, (bes.E - bes.Eres) * bes.etaC); bes.E -= q / bes.etaC; bes.dis += q; im -= q; self += q; }
+      }
       const M = mon[mo]; M.pv += Pac; M.load += load; M.self += self; M.exp += ex; M.imp += im;
       if (ex > peakExp) peakExp = ex; if (Pac > peakPV) peakPV = Pac;
     }
@@ -143,10 +161,11 @@
     let b0 = 0, b1 = 0, credit = 0;
     mon.forEach(x => { b0 += bill(x.load); b1 += bill(x.imp); credit += x.exp * exRate; });
     const save = b0 - b1 + credit;
-    const costHNL = kWpF * 1000 * HOME.cost[HOME.kind] * HOME.fx;
+    const costHNL = kWpF * 1000 * HOME.cost[HOME.kind] * HOME.fx + (bes && HOME.bes.cost > 0 ? bes.E0 * HOME.bes.cost * HOME.fx : 0);
+    if (bes) Object.assign(bes, { cycles: bes.dis / Math.max(bes.Eu, 1e-9), backupH: bes.Eres * bes.etaC / Math.max(HOME.bes.crit, 1e-9), costIn: HOME.bes.cost > 0 });
     // área
     const area = n * m.A;
-    calc = { m, inv, cappedDem, autoIdx: autoInv, auto: HOME.invIdx === 'auto', n, kWp: kWpF, kWac, nInv, perInv, strings, strErr, opt, batt, dcac, Ykwp, mon, tot, b0, b1, credit, save, costHNL, payback: costHNL / Math.max(save, 1), area, capped, Eyear, dmax, peakExp, peakPV, exRate, level, Tmin, Tmax, Hpoa, clipE,
+    calc = { m, inv, cappedDem, autoIdx: autoInv, auto: HOME.invIdx === 'auto', n, kWp: kWpF, kWac, nInv, perInv, strings, strErr, opt, batt, dcac, Ykwp, mon, tot, b0, b1, credit, save, costHNL, payback: costHNL / Math.max(save, 1), area, capped, Eyear, dmax, peakExp, peakPV, exRate, level, Tmin, Tmax, Hpoa, clipE, bes,
       PR: tot.pv / Math.max(Hpoa * kWpF, 1e-9) };   // PR = E_CA / (H_plano × P_STC), IEC 61724-1
     return calc;
   }
@@ -265,6 +284,14 @@
             <div class="field"><label>${L('Costo instalado', 'Installed cost')} (USD/Wp)<small>${L('Supuesto editable: pide cotizaciones.', 'Editable assumption: get quotes.')}</small></label><input class="inp" type="number" id="hCost" value="${HOME.cost[HOME.kind]}" min="0.3" max="5" step="0.05"></div>
             <div class="field"><label>${L('Tipo de cambio', 'Exchange rate')} (L/USD)<small>BCH, 12/11/2026</small></label><input class="inp" type="number" id="hFx" value="${HOME.fx}" min="10" max="60" step="0.01"></div>
           </details>
+          ${isFarm() ? '' : `<details class="besbox" ${HOME.bes.on ? 'open' : ''} style="margin-top:10px"><summary>🔋 ${L('Baterías: sistema híbrido', 'Batteries: hybrid system')}${HOME.bes.on ? ` <span class="badge ok">${L('activado', 'on')}</span>` : ''}</summary>
+            <label class="field"><span>${L('Agregar un banco de baterías', 'Add a battery bank')}<small>${L('Guarda los excedentes del día para la noche (autoconsumo) y reserva energía para apagones (respaldo). Requiere un inversor híbrido.', 'Stores daytime surplus for the night (self-consumption) and reserves energy for outages (backup). Requires a hybrid inverter.')}</small></span><input type="checkbox" id="bOn" ${HOME.bes.on ? 'checked' : ''}></label>
+            ${HOME.bes.on ? `<div class="field"><label>${L('Batería', 'Battery')}</label><select class="sel" id="bId">${window.SYS.BATTERIES.filter(b => !b.hidden).map(b => `<option value="${b.id}" ${b.id === HOME.bes.id ? 'selected' : ''}>${A().esc(L(b.name.es, b.name.en))}</option>`).join('')}</select></div>
+            <div class="field"><label>${L('Ramas en paralelo', 'Parallel strings')}<small>${L('Banco de 48 V nominales (baterías en serie = 48 V / V de la batería).', '48 V nominal bank (series batteries = 48 V / battery V).')}</small></label><input class="inp" type="number" id="bNp" value="${HOME.bes.np}" min="1" max="40" step="1"></div>
+            <div class="field"><label>${L('Reserva para respaldo', 'Backup reserve')} (%)<small>${L('Parte de la energía útil que no se usa a diario y queda para apagones.', 'Share of usable energy kept for outages, not used daily.')}</small></label><input class="inp" type="number" id="bRes" value="${HOME.bes.reserve}" min="0" max="100" step="5"></div>
+            <div class="field"><label>${L('Cargas prioritarias', 'Priority loads')} (kW)<small>${L('Lo que debe seguir funcionando sin red: refrigerador, luces, internet…', 'What must keep running without grid: fridge, lights, internet…')}</small></label><input class="inp" type="number" id="bCrit" value="${HOME.bes.crit}" min="0.05" max="200" step="0.05"></div>
+            <div class="field"><label>${L('Costo de las baterías', 'Battery cost')} (USD/kWh)<small>${L('Opcional. Si lo dejas vacío, la inversión y el retorno no incluyen las baterías.', 'Optional. If empty, investment and payback exclude the batteries.')}</small></label><input class="inp" type="number" id="bCost" value="${HOME.bes.cost ?? ''}" min="0" max="3000" step="10" placeholder="—"></div>` : ''}
+          </details>`}
         </div>
 
         <div class="card"><h3>${L('Instalación y normativa', 'Installation and regulations')}</h3><div id="hLaw"></div><div class="btns" style="margin-top:14px"><button class="btn pri" id="hMountGo">${L('Ver montaje 3D y diagrama unifilar →', 'See 3D installation and single-line diagram →')}</button><button class="btn" id="hLawGo">${L('Normativa y equipos →', 'Regulations and equipment →')}</button></div></div>
@@ -321,6 +348,10 @@
     [['hTe1', 'e1'], ['hTe2', 'e2'], ['hTf', 'fixed']].forEach(([id, k]) => { if ($(id)) $(id).onchange = e => { HOME.tar[k] = Math.max(0, +e.target.value || 0); update(); }; });
     $('hCost').onchange = e => { HOME.cost[HOME.kind] = +e.target.value; update(); };
     $('hFx').onchange = e => { HOME.fx = +e.target.value; update(); };
+    if ($('bOn')) $('bOn').onchange = e => { HOME.bes.on = e.target.checked; HOME.invIdx = 'auto'; EXT.home(); };
+    if ($('bId')) $('bId').onchange = e => { HOME.bes.id = e.target.value; EXT.home(); };
+    const bNum = (id, k, mn, mx) => { if ($(id)) $(id).onchange = e => { const v = parseFloat(e.target.value); HOME.bes[k] = k === 'cost' ? (isFinite(v) && v > 0 ? v : null) : Math.max(mn, Math.min(mx, isFinite(v) ? v : mn)); update(); }; };
+    bNum('bNp', 'np', 1, 40); bNum('bRes', 'reserve', 0, 100); bNum('bCrit', 'crit', 0.05, 200); bNum('bCost', 'cost', 0, 3000);
     $('hHour').oninput = e => { stop(); HOME.hour = +e.target.value; sunUpdate(); };
     const fillDays = () => { const n = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][HOME.month]; HOME.day = Math.min(HOME.day, n); $('hDay').innerHTML = Array.from({ length: n }, (_, k) => `<option value="${k + 1}" ${k + 1 === HOME.day ? 'selected' : ''}>${k + 1}</option>`).join(''); };
     if ($('hMonth')) { $('hMonth').onchange = e => { HOME.month = +e.target.value; fillDays(); sunUpdate(); }; $('hDay').onchange = e => { HOME.day = +e.target.value; sunUpdate(); }; }
@@ -358,7 +389,7 @@
     const inv = c.inv;
     $('hSys').innerHTML = `<div class="kv"><span>${L('Panel', 'Panel')}</span><span>${c.m.Pstc.toFixed(0)} W · ${c.m.Ns} ${L('celdas', 'cells')}</span><span>${L('Inversor', 'Inverter')}${c.auto ? ' <small style="color:var(--muted)">(' + L('automático', 'automatic') + ')</small>' : ''}</span><span>${c.nInv} × ${A().esc(inv.name.split(' (')[0])}</span><span>${L('Potencia CA', 'AC power')}</span><span>${fx(c.kWac, 2)} kW</span><span>${L('Relación CC/CA', 'DC/AC ratio')}</span><span>${fx(c.dcac, 2)}</span>
       ${c.strings ? `<span>${L('Configuración', 'Configuration')}</span><span>${c.strings.ns} string(s) × ${c.strings.s} ${L('paneles', 'panels')}${c.nInv > 1 ? ' ' + L('por inversor', 'per inverter') : ''}</span><span>V<sub>oc</sub> ${L('en frío', 'cold')} (${fx(c.Tmin - 2, 0)} °C)</span><span>${fx(c.strings.VocC, 0)} / ${fx(inv.Vdcmax, 0)} V</span>` : ''}
-      <span>${L('Producción específica', 'Specific yield')}</span><span>${fx(c.tot.pv / c.kWp, 0)} kWh/kWp</span><span>${L('Irradiación anual en el plano', 'Annual plane-of-array irradiation')}</span><span>${fx(c.Hpoa, 0)} kWh/m²</span><span>${L('Factor de rendimiento (PR)', 'Performance ratio (PR)')} <small style="color:var(--muted)">IEC 61724‑1</small></span><span><span>${fx(c.PR * 100, 1)} %</span></span><span>${L('Pérdida por recorte del inversor', 'Inverter clipping loss')}</span><span><span>${fx(c.clipE, 0)} kWh/${L('año', 'yr')} (${fx(c.clipE / Math.max(c.tot.pv + c.clipE, 1e-9) * 100, 1)} %)</span></span><span>${L('Factura actual', 'Current bill')}</span><span>L ${fx(c.b0 / 12, 0)}/${L('mes', 'mo')}</span><span>${L('Factura con paneles', 'Bill with panels')}</span><span>L ${fx(Math.max(0, c.b1 - c.credit) / 12, 0)}/${L('mes', 'mo')}</span><span>${L('Excedentes vendidos', 'Surplus sold')}</span><span>${fx(c.tot.exp, 0)} kWh/${L('año', 'yr')}</span></div>
+      <span>${L('Producción específica', 'Specific yield')}</span><span>${fx(c.tot.pv / c.kWp, 0)} kWh/kWp</span><span>${L('Irradiación anual en el plano', 'Annual plane-of-array irradiation')}</span><span>${fx(c.Hpoa, 0)} kWh/m²</span><span>${L('Factor de rendimiento (PR)', 'Performance ratio (PR)')} <small style="color:var(--muted)">IEC 61724‑1</small></span><span><span>${fx(c.PR * 100, 1)} %</span></span>${c.bes ? `<span>${L('Banco de baterías', 'Battery bank')}</span><span><span>${c.bes.ns} × ${c.bes.np} · ${fx(c.bes.E0, 1)} kWh ${L('nominal', 'nominal')} · ${fx(c.bes.Eu, 1)} kWh ${L('útil', 'usable')}</span></span><span>${L('Autoconsumo / autosuficiencia', 'Self-consumption / self-sufficiency')}</span><span><span>${fx((c.tot.pv - c.tot.exp) / Math.max(c.tot.pv, 1e-9) * 100, 0)} % / ${fx((c.tot.load - c.tot.imp) / Math.max(c.tot.load, 1e-9) * 100, 0)} %</span></span><span>${L('Ciclos equivalentes al año', 'Equivalent cycles per year')}</span><span><span>${fx(c.bes.cycles, 0)} (${L('vida', 'life')}: ${c.bes.b.cyc} @ ${fx(c.bes.b.cycDod * 100, 0)} % DoD)</span></span><span>${L('Respaldo para cargas prioritarias', 'Backup for priority loads')}</span><span><span>${fx(c.bes.backupH, 1)} h ${L('con', 'at')} ${fx(HOME.bes.crit, 2)} kW</span></span>` : ''}<span>${L('Pérdida por recorte del inversor', 'Inverter clipping loss')}</span><span><span>${fx(c.clipE, 0)} kWh/${L('año', 'yr')} (${fx(c.clipE / Math.max(c.tot.pv + c.clipE, 1e-9) * 100, 1)} %)</span></span><span>${L('Factura actual', 'Current bill')}</span><span>L ${fx(c.b0 / 12, 0)}/${L('mes', 'mo')}</span><span>${L('Factura con paneles', 'Bill with panels')}</span><span>L ${fx(Math.max(0, c.b1 - c.credit) / 12, 0)}/${L('mes', 'mo')}</span><span>${L('Excedentes vendidos', 'Surplus sold')}</span><span>${fx(c.tot.exp, 0)} kWh/${L('año', 'yr')}</span></div>
       ${advice(c)}
       ${c.opt ? `<p class="note">${L('SolarEdge usa optimizadores por panel; la tensión del string la fija el inversor.', 'SolarEdge uses per-panel optimizers; the inverter sets the string voltage.')}</p>` : ''}`;
     const lw = lawChecks(c).filter(x => !x.info), okN = lw.filter(x => x.ok).length;
@@ -376,6 +407,9 @@
     const items = [], recName = c.autoIdx != null ? window.INVERTERS_GRID[c.autoIdx].name.split(' (')[0] : null;
     const btnAuto = !c.auto ? `<button class="btn sm pri" data-fix="auto">${L('Usar el inversor recomendado', 'Use the recommended inverter')}</button>` : '';
     const btnMicro = c.inv.type !== 'micro' ? `<button class="btn sm" data-fix="micro">${L('Probar con microinversores', 'Try microinverters')}</button>` : '';
+    if (c.bes && !c.bes.hybridInv) items.push(['bad', L('Las baterías necesitan un inversor híbrido', 'Batteries need a hybrid inverter'), L('El inversor elegido no puede cargar ni descargar baterías. El cálculo del banco es solo orientativo hasta que elijas un inversor híbrido.', 'The selected inverter cannot charge or discharge batteries. The bank result is only indicative until you choose a hybrid inverter.'), btnAuto]);
+    if (c.bes && !c.bes.costIn) items.push(['warn', L('La inversión no incluye las baterías', 'Investment excludes the batteries'), L('Escribe el costo de las baterías (USD/kWh) en «Baterías: sistema híbrido» para incluirlas en la inversión y el retorno.', 'Enter the battery cost (USD/kWh) under "Batteries: hybrid system" to include them in investment and payback.'), '']);
+    if (c.bes && c.bes.cycles * 10 > c.bes.b.cyc) items.push(['warn', L('Uso intensivo de la batería', 'Intensive battery use'), L(`${Math.round(c.bes.cycles)} ciclos al año: con ${c.bes.b.cyc} ciclos de vida, el banco duraría unos ${Math.round(c.bes.b.cyc / Math.max(c.bes.cycles, 1))} años.`, `${Math.round(c.bes.cycles)} cycles per year: with ${c.bes.b.cyc} life cycles, the bank would last about ${Math.round(c.bes.b.cyc / Math.max(c.bes.cycles, 1))} years.`), '']);
     const e = c.strErr;
     if (e && e.why === 'few') items.push(['bad', L('Este inversor es demasiado grande para tu sistema', 'This inverter is too large for your system'), L(`Necesita al menos ${e.sMin} paneles conectados en fila (en serie) para poder encender, y tu diseño tiene ${c.n}. Elige un inversor más pequeño o microinversores, que funcionan con cualquier número de paneles.`, `It needs at least ${e.sMin} panels connected in a row (in series) to switch on, and your design has ${c.n}. Choose a smaller inverter or microinverters, which work with any number of panels.`), btnAuto + btnMicro]);
     else if (e && e.why === 'range') items.push(['bad', L('El panel y el inversor no son compatibles', 'The panel and the inverter are not compatible'), L(`Con este panel, el voltaje de los paneles en fila queda fuera del rango en que trabaja el inversor (de ${fx(c.inv.Vmin, 0)} a ${fx(c.inv.Vdcmax, 0)} V). Cambia de inversor o prueba otro tipo de panel.`, `With this panel, the voltage of the panels in a row falls outside the inverter operating range (${fx(c.inv.Vmin, 0)} to ${fx(c.inv.Vdcmax, 0)} V). Change the inverter or try another panel type.`), btnAuto + `<button class="btn sm" data-fix="cells">${L('Probar otro formato de panel', 'Try another panel format')}</button>`]);

@@ -78,6 +78,7 @@
   /* ---------- Temperatura de celda ---------- */
   function cellTemp(model, Ta, Gpoa, ws, noct) {
     if (model === 'faiman') return Ta + Gpoa / (25 + 6.84 * Math.max(ws, 0));
+    if (model === 'faiman-roof') return Ta + Gpoa / 20.0;   // techo poco ventilado (PVGIS "building integrated": U0 = 20, U1 = 0)
     return Ta + (noct - 20) / 800 * Gpoa;
   }
 

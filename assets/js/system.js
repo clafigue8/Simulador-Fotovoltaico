@@ -54,13 +54,20 @@
     { g: '2', A: 33.6, amp: 115 }, { g: '1/0', A: 53.5, amp: 150 }, { g: '2/0', A: 67.4, amp: 175 },
     { g: '4/0', A: 107, amp: 230 }
   ];
+  const AMP = { '14': [20, 25], '12': [25, 30], '10': [35, 40], '8': [50, 55], '6': [65, 75], '4': [85, 95], '3': [100, 115], '2': [115, 130], '1': [130, 145], '1/0': [150, 170], '2/0': [175, 195], '3/0': [200, 225], '4/0': [230, 260], '250 kcmil': [255, 290], '350 kcmil': [310, 350], '500 kcmil': [380, 430] };
+  const AMP_ORDER = ['14', '12', '10', '8', '6', '4', '3', '2', '1', '1/0', '2/0', '3/0', '4/0', '250 kcmil', '350 kcmil', '500 kcmil'];
+  const SMALL = { '14': 15, '12': 20, '10': 30 };
+  const FT = [[25, 1.04], [30, 1.00], [35, 0.96], [40, 0.91], [45, 0.87], [50, 0.82], [55, 0.76], [60, 0.71], [65, 0.65], [70, 0.58], [75, 0.50], [80, 0.41]];
+  const ftOf = T => { for (const [t, f] of FT) if (T <= t) return f; return 0; };
+  const faOf = n => n <= 3 ? 1 : n <= 6 ? 0.8 : n <= 9 ? 0.7 : n <= 20 ? 0.5 : n <= 30 ? 0.45 : n <= 40 ? 0.4 : 0.35;
+  const ELEC = { AMP, AMP_ORDER, SMALL, FT, ftOf, faOf };
   const RHO = { cu: 0.017241, al: 0.028264 }, ALPHA = { cu: 0.00393, al: 0.00403 };
   // Resistencia de ida y vuelta [Ω]
   function wireR(w, Tc = 50) {
     const a = AWG.find(x => x.g === w.awg) || AWG[0], mat = w.mat || 'cu';
     return 2 * RHO[mat] * (1 + ALPHA[mat] * (Tc - 20)) * w.len / a.A;
   }
-  function wireAmp(w) { const a = AWG.find(x => x.g === w.awg) || AWG[0]; return a.amp * (w.mat === 'al' ? 0.78 : 1); }
+  function wireAmp(w) { const a75 = (AMP[w.awg] || AMP['14'])[0]; return a75 * (w.mat === 'al' ? 0.78 : 1); }   // 75 °C, tabla 310.16 (ELEC)
   function wireCheck(w, I, V, Tc) {
     const R = wireR(w, Tc), dv = I * R;
     return { R, dV: dv, dVpct: V > 0 ? dv / V * 100 : 0, Ploss: I * I * R, amp: wireAmp(w), over: I > wireAmp(w) };
@@ -112,5 +119,5 @@
     flat: Array(24).fill(1)
   };
 
-  G.SYS = { BATTERIES, INVERTERS, invParams, invInput, AWG, wireR, wireAmp, wireCheck, wireSuggest, batModel, batLife, LOADPROF };
+  G.SYS = { ELEC, BATTERIES, INVERTERS, invParams, invInput, AWG, wireR, wireAmp, wireCheck, wireSuggest, batModel, batLife, LOADPROF };
 })(typeof window !== 'undefined' ? window : globalThis);

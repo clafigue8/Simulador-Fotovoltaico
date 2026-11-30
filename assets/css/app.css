@@ -597,3 +597,11 @@ input[type=range]{cursor:pointer;accent-color:var(--primary)}
 .ccall{margin-top:14px}.ccall>summary{cursor:pointer;color:var(--primary);font-weight:600;font-size:14.5px;margin-bottom:8px}
 .busin{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}.busin .inp{width:72px;padding:3px 6px;font-size:13px}
 .memo{display:block;color:var(--muted);font-size:12px;line-height:1.5;margin-top:3px}.envrow td{background:var(--surface2)}
+/* Memoria de cálculo */
+.memo-card>summary{cursor:pointer;list-style:none}.memo-card>summary::-webkit-details-marker{display:none}
+.memo-t td{vertical-align:top;font-size:13px;white-space:normal!important;text-align:left!important}
+.memo-t td:nth-child(4){white-space:nowrap!important}
+.memo-t tr.msec td{background:var(--surface2);font-weight:700;color:var(--primary);font-size:13.5px}
+.mtag{display:inline-block;min-width:20px;text-align:center;border-radius:5px;font-size:11px;font-weight:700;padding:1px 5px;color:#fff}
+.mN{background:#2b5aa6}.mR{background:#2e7d4f}.mS{background:#6b7280}.mP{background:#c98a1b}
+.memo-t th{text-align:left!important}
