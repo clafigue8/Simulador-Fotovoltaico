@@ -40,6 +40,12 @@
     const p = (v.Paco / (Ap - Bp) - Cp * (Ap - Bp)) * (Pdc - Bp) + Cp * (Pdc - Bp) * (Pdc - Bp);
     return Math.max(0, Math.min(v.Paco, p));
   }
+  // misma curva sin el límite de potencia CA (para cuantificar el recorte)
+  function sandiaRaw(v, Pdc, Vdc) {
+    if (Pdc <= 0) return 0;
+    const dv = (Vdc || v.Vdco) - v.Vdco, Ap = v.Pdco * (1 + v.C1 * dv), Bp = v.Pso * (1 + v.C2 * dv), Cp = v.C0 * (1 + v.C3 * dv);
+    return Math.max(0, (v.Paco / (Ap - Bp) - Cp * (Ap - Bp)) * (Pdc - Bp) + Cp * (Pdc - Bp) * (Pdc - Bp));
+  }
 
   /* ---------- Temperatura de celda según el montaje (modelo de Faiman, coeficientes de PVGIS) ---------- */
   // Estructura libre: el modelo del sitio (Faiman, U0 = 25, U1 = 6.84). Sobre el techo con poca ventilación
@@ -57,9 +63,10 @@
     const lossDC = 1 - HOME.lossDC / 100;   // por defecto 7 %: suciedad 2 %, mismatch 2 %, cableado 2 %, LID 1 %
     // 1) producción específica (kWh/kWp) con datos horarios
     const Sx = { ...S, site, loss: { soil: 0, mism: 0, iam: true, degr: 0, year: 1 }, modInfo: { noct: m.noct } };
-    const hourly = new Float32Array(8760), tamb = new Float32Array(8760); let Ykwp = 0, Tmin = 99;
+    const hourly = new Float32Array(8760), tamb = new Float32Array(8760); let Ykwp = 0, Tmin = 99, Tmax = -99, Hpoa = 0;
     for (let d = 1, k = 0; d <= 365; d++) for (let h = 0; h < 24; h++, k++) {
       const w = window.SIM.weatherAt(Sx, t, d, h + 0.5);
+      Hpoa += w.poa.poa / 1000; if (w.Ta > Tmax) Tmax = w.Ta;   // irradiación anual en el plano (kWh/m²)
       const Tc = cellTc(w);
       const p = w.Geff / 1000 * (1 + m.gP / 100 * (Tc - 25)) * lossDC;  // kW por kWp
       hourly[k] = Math.max(0, p); tamb[k] = w.Ta; Ykwp += hourly[k]; if (w.Ta < Tmin) Tmin = w.Ta;
@@ -114,12 +121,13 @@
     const kWpF = n * Pmod, kWac = nInv * inv.Paco / 1000;
     // 4) producción horaria en CA, autoconsumo y excedentes
     const mon = Array.from({ length: 12 }, () => ({ pv: 0, load: 0, self: 0, exp: 0, imp: 0 }));
-    let d = 1, mo = 0, acc = 0, peakExp = 0, peakPV = 0;
+    let d = 1, mo = 0, acc = 0, peakExp = 0, peakPV = 0, clipE = 0;
     for (let k = 0; k < 8760; k++) {
       d = Math.floor(k / 24) + 1; while (d > acc + md[mo]) { acc += md[mo]; mo++; }
       const h = k % 24;
       const Pdc = hourly[k] * kWpF * 1000 / nInv;
       const Pac = sandia(inv, Pdc) * nInv / 1000;               // kW
+      clipE += Math.max(0, sandiaRaw(inv, Pdc) * nInv / 1000 - Pac); // energía perdida por el límite CA del inversor (kWh)
       const load = HOME.kwh / md[mo] * prof[h] / psum * (12 / 12);  // kWh en la hora
       const self = Math.min(Pac, load), ex = Pac - self, im = load - self;
       const M = mon[mo]; M.pv += Pac; M.load += load; M.self += self; M.exp += ex; M.imp += im;
@@ -138,7 +146,8 @@
     const costHNL = kWpF * 1000 * HOME.cost[HOME.kind] * HOME.fx;
     // área
     const area = n * m.A;
-    calc = { m, inv, cappedDem, autoIdx: autoInv, auto: HOME.invIdx === 'auto', n, kWp: kWpF, kWac, nInv, perInv, strings, strErr, opt, batt, dcac, Ykwp, mon, tot, b0, b1, credit, save, costHNL, payback: costHNL / Math.max(save, 1), area, capped, Eyear, dmax, peakExp, peakPV, exRate, level, Tmin };
+    calc = { m, inv, cappedDem, autoIdx: autoInv, auto: HOME.invIdx === 'auto', n, kWp: kWpF, kWac, nInv, perInv, strings, strErr, opt, batt, dcac, Ykwp, mon, tot, b0, b1, credit, save, costHNL, payback: costHNL / Math.max(save, 1), area, capped, Eyear, dmax, peakExp, peakPV, exRate, level, Tmin, Tmax, Hpoa, clipE,
+      PR: tot.pv / Math.max(Hpoa * kWpF, 1e-9) };   // PR = E_CA / (H_plano × P_STC), IEC 61724-1
     return calc;
   }
   function estDmax() {
@@ -349,7 +358,7 @@
     const inv = c.inv;
     $('hSys').innerHTML = `<div class="kv"><span>${L('Panel', 'Panel')}</span><span>${c.m.Pstc.toFixed(0)} W · ${c.m.Ns} ${L('celdas', 'cells')}</span><span>${L('Inversor', 'Inverter')}${c.auto ? ' <small style="color:var(--muted)">(' + L('automático', 'automatic') + ')</small>' : ''}</span><span>${c.nInv} × ${A().esc(inv.name.split(' (')[0])}</span><span>${L('Potencia CA', 'AC power')}</span><span>${fx(c.kWac, 2)} kW</span><span>${L('Relación CC/CA', 'DC/AC ratio')}</span><span>${fx(c.dcac, 2)}</span>
       ${c.strings ? `<span>${L('Configuración', 'Configuration')}</span><span>${c.strings.ns} string(s) × ${c.strings.s} ${L('paneles', 'panels')}${c.nInv > 1 ? ' ' + L('por inversor', 'per inverter') : ''}</span><span>V<sub>oc</sub> ${L('en frío', 'cold')} (${fx(c.Tmin - 2, 0)} °C)</span><span>${fx(c.strings.VocC, 0)} / ${fx(inv.Vdcmax, 0)} V</span>` : ''}
-      <span>${L('Producción específica', 'Specific yield')}</span><span>${fx(c.tot.pv / c.kWp, 0)} kWh/kWp</span><span>${L('Factura actual', 'Current bill')}</span><span>L ${fx(c.b0 / 12, 0)}/${L('mes', 'mo')}</span><span>${L('Factura con paneles', 'Bill with panels')}</span><span>L ${fx(Math.max(0, c.b1 - c.credit) / 12, 0)}/${L('mes', 'mo')}</span><span>${L('Excedentes vendidos', 'Surplus sold')}</span><span>${fx(c.tot.exp, 0)} kWh/${L('año', 'yr')}</span></div>
+      <span>${L('Producción específica', 'Specific yield')}</span><span>${fx(c.tot.pv / c.kWp, 0)} kWh/kWp</span><span>${L('Irradiación anual en el plano', 'Annual plane-of-array irradiation')}</span><span>${fx(c.Hpoa, 0)} kWh/m²</span><span>${L('Factor de rendimiento (PR)', 'Performance ratio (PR)')} <small style="color:var(--muted)">IEC 61724‑1</small></span><span><span>${fx(c.PR * 100, 1)} %</span></span><span>${L('Pérdida por recorte del inversor', 'Inverter clipping loss')}</span><span><span>${fx(c.clipE, 0)} kWh/${L('año', 'yr')} (${fx(c.clipE / Math.max(c.tot.pv + c.clipE, 1e-9) * 100, 1)} %)</span></span><span>${L('Factura actual', 'Current bill')}</span><span>L ${fx(c.b0 / 12, 0)}/${L('mes', 'mo')}</span><span>${L('Factura con paneles', 'Bill with panels')}</span><span>L ${fx(Math.max(0, c.b1 - c.credit) / 12, 0)}/${L('mes', 'mo')}</span><span>${L('Excedentes vendidos', 'Surplus sold')}</span><span>${fx(c.tot.exp, 0)} kWh/${L('año', 'yr')}</span></div>
       ${advice(c)}
       ${c.opt ? `<p class="note">${L('SolarEdge usa optimizadores por panel; la tensión del string la fija el inversor.', 'SolarEdge uses per-panel optimizers; the inverter sets the string voltage.')}</p>` : ''}`;
     const lw = lawChecks(c).filter(x => !x.info), okN = lw.filter(x => x.ok).length;

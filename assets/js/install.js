@@ -13,6 +13,33 @@
   const MM2 = { '14': 2.08, '12': 3.31, '10': 5.26, '8': 8.37, '6': 13.3, '4': 21.2, '3': 26.7, '2': 33.6, '1': 42.4, '1/0': 53.5, '2/0': 67.4, '3/0': 85, '4/0': 107, '250 kcmil': 127, '350 kcmil': 177, '500 kcmil': 253 };
   const brk = I => BRK.find(b => b >= I) || BRK[BRK.length - 1];
   const awgFor = I => { for (const [g, a] of AWG) if (a >= I) return g; return '500 kcmil'; };
+
+  /* ---------- Ampacidad con factores de corrección (NEC 2023) ----------
+     AMP: cobre, columnas de 75 °C y 90 °C de la tabla 310.16 (A).
+     Ft: corrección por temperatura ambiente, columna de 90 °C, tabla 310.15(B)(1)(1) (base 30 °C).
+     Fa: ajuste por más de 3 conductores portadores de corriente, tabla 310.15(C)(1).
+     Techo: +33 °C a la temperatura ambiente si la tubería expuesta al sol está a menos de 23 mm del techo, 310.15(B)(2).
+     Límite de protección de conductores pequeños: 240.4(D). */
+  const AMP = { '14': [20, 25], '12': [25, 30], '10': [35, 40], '8': [50, 55], '6': [65, 75], '4': [85, 95], '3': [100, 115], '2': [115, 130], '1': [130, 145], '1/0': [150, 170], '2/0': [175, 195], '3/0': [200, 225], '4/0': [230, 260], '250 kcmil': [255, 290], '350 kcmil': [310, 350], '500 kcmil': [380, 430] };
+  const AMP_ORDER = ['14', '12', '10', '8', '6', '4', '3', '2', '1', '1/0', '2/0', '3/0', '4/0', '250 kcmil', '350 kcmil', '500 kcmil'];
+  const SMALL = { '14': 15, '12': 20, '10': 30 };
+  const FT = [[25, 1.04], [30, 1.00], [35, 0.96], [40, 0.91], [45, 0.87], [50, 0.82], [55, 0.76], [60, 0.71], [65, 0.65], [70, 0.58], [75, 0.50], [80, 0.41]];
+  const ftOf = T => { for (const [t, f] of FT) if (T <= t) return f; return 0; };
+  const faOf = n => n <= 3 ? 1 : n <= 6 ? 0.8 : n <= 9 ? 0.7 : n <= 20 ? 0.5 : n <= 30 ? 0.45 : n <= 40 ? 0.4 : 0.35;
+  const ENV = { Ta: null, roof: false, nDC: null };
+  const fuseOf = (strPar, I156) => strPar >= 3 ? Math.max(15, Math.ceil(I156 / 5) * 5) : 0;   // datos de instalación editables
+  // Calibre mínimo: (1) 75 °C sin corrección ≥ 1.25 × I (110.14(C), 690.8(B)(1) / 210.19);
+  // (2) 90 °C × Ft × Fa ≥ I (690.8(B)(2)); (3) protegido por la protección (240.4(B) y (D))
+  function sizeCond(I, ocpd, Ta, n) {
+    const Ft = ftOf(Ta), Fa = faOf(n);
+    for (const g of AMP_ORDER) {   // orden explícito: las claves numéricas de un objeto no conservan el orden
+      const [a75, a90] = AMP[g], corr = a90 * Ft * Fa;
+      const okA = a75 >= 1.25 * I, okB = corr >= I;
+      const okP = !ocpd || ((!SMALL[g] || ocpd <= SMALL[g]) && (Math.min(corr, a75) >= ocpd || (ocpd <= 800 && BRK.find(b => b >= Math.min(corr, a75)) >= ocpd)));
+      if (okA && okB && okP) return { g, a75, a90, Ft, Fa, corr, I, ocpd, Ta, n };
+    }
+    return { g: '500 kcmil', a75: 380, a90: 430, Ft, Fa, corr: 430 * Ft * Fa, I, ocpd, Ta, n, over: true };
+  }
   const egc = I => (EGC.find(([a]) => I <= a) || EGC[EGC.length - 1])[1];
 
   /* ---------- Dimensionamiento eléctrico (criterios NEC 690 / 705 / 250) ---------- */
@@ -23,13 +50,21 @@
     const VocMax = micro ? m.Voc + m.bV * (c.Tmin - 27) : s.VocC;
     const strPar = micro ? 0 : s.ns;
     const fuse = strPar >= 3 ? Math.max(15, Math.ceil(I156 / 5) * 5) : 0;    // NEC 690.9: fusibles con 3 o más strings en paralelo
-    const dcAwg = awgFor(I156 * (strPar >= 3 ? 1 : 1));
+    // ambiente de diseño: máxima horaria del año típico (editable); techo: +33 °C (310.15(B)(2))
+    const TaBase = ENV.Ta ?? Math.ceil(c.Tmax ?? 35), TaDC = TaBase + (ENV.roof ? 33 : 0);
+    const nDC = ENV.nDC ?? Math.max(2, 2 * Math.max(1, strPar));
+    const condDC = micro ? null : sizeCond(1.25 * Isc * 1, fuseOf(strPar, I156), TaDC, nDC);
+    const dcAwg = micro ? '—' : condDC.g;
     const Iac = ph3 ? inv.Paco / (Math.sqrt(3) * inv.Vac) : inv.Paco / inv.Vac;
     const IacTot = Iac * c.nInv;
     let branch = null;
     if (micro) { const per = Math.floor(16 / Iac); branch = { per, n: Math.ceil(c.n / per) }; }
     const ocpd = micro ? 20 : brk(1.25 * Iac);                            // NEC 690.9 / 705.12
-    const acAwg = awgFor(ocpd), mainOcpd = brk(1.25 * IacTot), mainAwg = awgFor(mainOcpd);
+    const mainOcpd = brk(1.25 * IacTot), nAC = ph3 ? 3 : 2;
+    // salida del inversor: corriente continua máxima de salida (690.8(A)(3)); en micros, la del circuito completo
+    const Ibr = micro ? Math.min(c.n, branch.per) * Iac : Iac;
+    const condAC = sizeCond(Ibr, ocpd, TaBase, nAC), condMain = sizeCond(IacTot, mainOcpd, TaBase, nAC);
+    const acAwg = micro ? (AWG.findIndex(a => a[0] === condAC.g) <= 1 ? '12' : condAC.g) : condAC.g, mainAwg = condMain.g;
     const SPDdc = Math.ceil(VocMax * 1.2 / 50) * 50;
     // DPS CA (UL 1449 / NEC 242): tensión máxima de operación continua (MCOV) por modo de protección
     const SPDac = ph3 ? { ln: 320, ll: 550, sys: '277/480 V' } : { ln: 150, ll: 275, sys: '120/240 V' };
@@ -37,7 +72,7 @@
     const mainAwgF = micro && AWG.findIndex(a => a[0] === mainAwg) < 1 ? '12' : mainAwg;
     // conductor del electrodo de puesta a tierra (GEC): para varillas no necesita ser mayor de 6 AWG Cu; 8 AWG solo protegido (NEC 250.66(A), 250.64(B))
     const gec = '6';
-    return { micro, ph3, Isc, I156, VocMax, strPar, s, fuse, dcAwg, Iac, IacTot, ocpd, acAwg, mainOcpd, mainAwg: mainAwgF, mainAwgMin: mainAwg, branch, SPDdc, SPDac, gec, egcAc: egc(ocpd), egcMain: mainAwgF !== mainAwg ? mainAwgF : egc(mainOcpd), dcIso: { V: Math.ceil(VocMax / 100) * 100 + (VocMax > 600 ? 0 : 0), I: Math.ceil(I156 * Math.max(1, strPar) / 5) * 5 } };
+    return { micro, ph3, Isc, I156, VocMax, strPar, s, fuse, dcAwg, Iac, IacTot, ocpd, acAwg, mainOcpd, mainAwg: mainAwgF, mainAwgMin: mainAwg, branch, SPDdc, SPDac, gec, egcAc: egc(ocpd), egcMain: mainAwgF !== mainAwg ? mainAwgF : egc(mainOcpd), condDC, condAC, condMain, TaBase, TaDC, nDC, nAC, Ibr, dcIso: { V: Math.ceil(VocMax / 100) * 100 + (VocMax > 600 ? 0 : 0), I: Math.ceil(I156 * Math.max(1, strPar) / 5) * 5 } };
   }
 
   /* ---------- Equipos sugeridos ---------- */
@@ -73,6 +108,7 @@
     const go = () => { const c = EXT.homeState().calc || EXT.homeCompute(); render(c, kind, id + '-b'); };
     if (st && st.calc) go(); else A().loadTmy().then(go);
   }
+  EXT._test = { sizeCond, ftOf, faOf, design };   // para las pruebas automáticas (tests/)
   EXT.mount = () => page('p-mount', L('Montaje e instalación', 'Mounting and installation'), L('Cómo quedaría montado el sistema que diseñaste en Inicio: equipos, recorrido de la energía, protecciones y conductores.', 'How the system you designed on Home would be installed: equipment, energy path, protections and conductors.'), 'mount');
   EXT.install = () => page('p-install', L('Normativa y equipos', 'Regulations and equipment'), L('Lo que exige la ley hondureña para tu sistema y los equipos sugeridos para instalarlo.', 'What Honduran law requires for your system and suggested equipment to install it.'), 'law');
   let sc3 = null; const BUS = { bar: 100, main: 100 }, LEN = { trunk: null, home: null };
@@ -87,6 +123,11 @@
     const pick = opts.find(o => tr + o.home <= 2) || opts[opts.length - 1];
     return { tr, opts, pick, tot: tr + pick.home };
   }
+  // memoria de cálculo de un conductor (fórmulas con valores sustituidos)
+  function condMemo(k) {
+    if (!k) return '';
+    return `<small class="memo">${L('Requisitos', 'Requirements')}: A<sub>75 °C</sub> = ${k.a75} A ≥ 1.25 × ${fx(k.I, 2)} = ${fx(1.25 * k.I, 2)} A ✓ · A<sub>90 °C</sub> × F<sub>t</sub> × F<sub>a</sub> = ${k.a90} × ${fx(k.Ft, 2)} × ${fx(k.Fa, 2)} = ${fx(k.corr, 1)} A ≥ ${fx(k.I, 2)} A ✓${k.ocpd ? ` · ${L('protegido por', 'protected by')} ${k.ocpd} A${SMALL[k.g] ? ` (≤ ${SMALL[k.g]} A, 240.4(D))` : ''}` : ''} · T<sub>amb</sub> ${fx(k.Ta, 0)} °C, ${k.n} ${L('conductores', 'conductors')}${k.over ? ` · <b style="color:var(--bad)">${L('excede la tabla', 'exceeds table')}</b>` : ''}</small>`;
+  }
   function render(c, kind, target) {
     const d = design(c), b = brands(), esc = A().esc, kpi = A().kpi, inv = c.inv;
     if (kind === 'mount') {
@@ -96,16 +137,18 @@
       <div class="card" style="margin-top:24px"><h3>${L('Diagrama unifilar', 'Single-line diagram')}</h3><p class="sub">${L('Protecciones y conductores calculados con los criterios del NEC (NFPA 70), artículos 690, 705 y 250.', 'Protections and conductors sized with NEC (NFPA 70) criteria, articles 690, 705 and 250.')}</p><div style="overflow-x:auto" id="sld2"></div></div>
       <div class="grid g-2" style="margin-top:24px">
         <div class="card"><h3>${L('Protecciones y conductores', 'Protections and conductors')}</h3><div class="tscroll"><table class="t"><thead><tr><th>${L('Elemento', 'Element')}</th><th>${L('Especificación', 'Specification')}</th></tr></thead><tbody>
+          <tr class="envrow"><td>${L('Condiciones de instalación', 'Installation conditions')}</td><td><span class="busin">${L('T ambiente de diseño', 'Design ambient T')} <input class="inp" type="number" id="envTa" value="${d.TaBase}" min="10" max="60" step="1"> °C ${ENV.Ta == null ? `<small>(${L('máx. horaria del año típico', 'hourly max of typical year')})</small>` : ''}</span>${d.micro ? '' : ` · <label class="busin"><input type="checkbox" id="envRoof" ${ENV.roof ? 'checked' : ''}> ${L('tubería CC al sol a < 23 mm del techo (+33 °C, 310.15(B)(2))', 'DC raceway in sun < 23 mm above roof (+33 °C, 310.15(B)(2))')}</label> · <span class="busin">${L('conductores CC en la tubería', 'DC conductors in raceway')} <input class="inp" type="number" id="envN" value="${d.nDC}" min="1" max="60" step="1"></span>`}<br><small>${L('Factores de la tabla 310.15(B)(1)(1) y 310.15(C)(1) del NEC 2023 (referencia de diseño; en Honduras verificar el código adoptado). Cobre, aislamiento de 90 °C y terminales de 75 °C.', 'Factors from NEC 2023 tables 310.15(B)(1)(1) and 310.15(C)(1) (design reference; in Honduras check the adopted code). Copper, 90 °C insulation, 75 °C terminals.')}</small></td></tr>
           ${d.micro ? `<tr><td>${L('Circuitos de microinversores', 'Microinverter branch circuits')}</td><td>${d.branch.n} × ${L('hasta', 'up to')} ${d.branch.per} ${L('micros por circuito de 20 A', 'micros per 20 A circuit')}</td></tr>` : `<tr><td>${L('Strings', 'Strings')}</td><td>${c.nInv} ${L('inversor(es)', 'inverter(s)')} × ${d.s.ns} × ${d.s.s} ${L('paneles', 'panels')}</td></tr>
           <tr><td>${L('Voltaje máximo del string (frío)', 'Maximum string voltage (cold)')}</td><td>${fx(d.VocMax, 0)} V ${L('≤', '≤')} ${fx(inv.Vdcmax, 0)} V</td></tr>
           <tr><td>${L('Corriente de diseño CC (1,56 × I<sub>sc</sub>)', 'DC design current (1.56 × I<sub>sc</sub>)')}</td><td>${fx(d.I156, 1)} A</td></tr>
-          <tr><td>${L('Cable solar CC', 'DC solar cable')}</td><td>${d.dcAwg} AWG (${MM2[d.dcAwg]} mm²) PV Wire / H1Z2Z2‑K</td></tr>
-          <tr><td>${L('Fusibles de string', 'String fuses')}</td><td>${d.fuse ? `gPV ${d.fuse} A, 1000 V` : L('No requeridos (menos de 3 strings en paralelo)', 'Not required (fewer than 3 parallel strings)')}</td></tr>
+          <tr><td>${L('Cable solar CC (por string)', 'DC solar cable (per string)')}</td><td>${d.dcAwg} AWG (${MM2[d.dcAwg]} mm²) PV Wire / H1Z2Z2‑K · I<sub>máx</sub> = 1.25 × I<sub>sc</sub> = ${fx(1.25 * d.Isc, 2)} A <small>(NEC 690.8(A)(1))</small><br>${condMemo(d.condDC)}</td></tr>
+          <tr><td>${L('Fusibles de string', 'String fuses')}</td><td>${d.fuse ? `gPV ${d.fuse} A, 1000 V · <small>${L('verificar que no supere el fusible máximo en serie del módulo (dato de la ficha, no disponible en la base)', 'check it does not exceed the module max series fuse (datasheet value, not in the database)')}</small>` : L('No requeridos (menos de 3 strings en paralelo)', 'Not required (fewer than 3 parallel strings)')}</td></tr>
           <tr><td>${L('Seccionador CC', 'DC isolator')}</td><td>≥ ${fx(d.dcIso.V, 0)} V · ≥ ${d.dcIso.I} A</td></tr>
           <tr><td>${L('DPS CC', 'DC SPD')}</td><td>${L('Tipo 2', 'Type 2')}, U<sub>cpv</sub> ≥ ${d.SPDdc} V</td></tr>`}
+          ${(() => { const nIn = d.micro ? 1 : Math.max(1, d.strPar), Iin = d.Isc * nIn, lim = inv.Iscmax; return `<tr><td>${L('Corriente de entrada al inversor', 'Inverter input current')}</td><td>I<sub>sc</sub> ${d.micro ? L('del módulo', 'of the module') : `× ${nIn} string(s)`} = ${fx(Iin, 2)} A · ${lim ? (Iin <= lim ? `≤ ${fx(lim, 1)} A <span class="badge ok">${L('cumple', 'complies')}</span>` : `> ${fx(lim, 1)} A <span class="badge bad">${L('excede la ficha: puede dañar el equipo', 'exceeds datasheet: may damage the unit')}</span>`) + ` <small>(${L('I<sub>sc</sub> máxima de entrada de la ficha', 'datasheet max input I<sub>sc</sub>')})</small>` : `<span class="badge warn">${L('Dato pendiente', 'Pending data')}</span> <small>${L('La base CEC no trae la I<sub>sc</sub> máxima de entrada del fabricante. Verifícala en la ficha técnica (o regístrala en el panel de administración, campo «Corriente de cortocircuito máxima»).', 'The CEC database lacks the manufacturer max input I<sub>sc</sub>. Check the datasheet (or enter it in the admin panel, "Max short-circuit current" field).')}</small>`}</td></tr>`; })()}
           <tr><td>${L('Corriente máxima CA por inversor', 'Maximum AC current per inverter')}</td><td>${fx(d.Iac, 1)} A ${d.ph3 ? '(3φ)' : ''}</td></tr>
           <tr><td>${L('Interruptor CA del inversor', 'Inverter AC breaker')}</td><td>${d.ocpd} A ${d.ph3 ? '3P' : '2P'}</td></tr>
-          <tr><td>${L('Cable CA', 'AC cable')}${d.micro ? ` <small>(${L('troncal', 'trunk')})</small>` : ''}</td><td>${d.acAwg} AWG THHN/THWN‑2 · ${L('tierra de equipos (EGC)', 'equipment ground (EGC)')} ${d.egcAc} AWG <small>(NEC 250.122, ${d.ocpd} A)</small></td></tr>
+          <tr><td>${L('Cable CA', 'AC cable')}${d.micro ? ` <small>(${L('troncal', 'trunk')})</small>` : ''}</td><td>${d.acAwg} AWG THHN/THWN‑2 · ${L('tierra de equipos (EGC)', 'equipment ground (EGC)')} ${d.egcAc} AWG <small>(NEC 250.122, ${d.ocpd} A)</small><br>${condMemo(d.condAC)}${d.micro && d.acAwg !== d.condAC.g ? ` <small>${L('(el cable troncal del fabricante es 12 AWG)', '(the manufacturer trunk cable is 12 AWG)')}</small>` : ''}</td></tr>
           <tr><td>${L('Corriente CA total del sistema', 'Total system AC current')}</td><td>${fx(d.IacTot, 1)} A</td></tr>
           <tr><td>${L('Interruptor de conexión en el tablero', 'Interconnection breaker at panelboard')}</td><td>${d.mainOcpd} A ${d.ph3 ? '3P' : '2P'} · ${L('cable', 'cable')} ${(riseCheck(d, inv) || { pick: { g: d.mainAwg } }).pick.g} AWG${d.mainAwg !== d.mainAwgMin ? ` <small>(${L(`${d.mainAwgMin} AWG cumple por ampacidad; 12 AWG limita la elevación de tensión de los micros`, `${d.mainAwgMin} AWG meets ampacity; 12 AWG limits microinverter voltage rise`)})</small>` : ''} · EGC ${d.egcMain} AWG${d.mainAwg !== d.mainAwgMin ? ` <small>(${L('aumentado igual que los conductores, NEC 250.122(B)', 'upsized like the conductors, NEC 250.122(B)')})</small>` : ''}</td></tr>
           ${d.micro ? (() => { const r = riseCheck(d, inv); return `<tr><td>${L('Elevación de tensión en CA', 'AC voltage rise')}</td><td><span class="busin">${L('Cable troncal', 'Trunk cable')} <input class="inp" type="number" id="lenTrunk" value="${LEN.trunk ?? ''}" min="0" max="200" step="0.5" placeholder="m"> m · ${L('protección CA → tablero', 'AC protection → panel')} <input class="inp" type="number" id="lenHome" value="${LEN.home ?? ''}" min="0" max="300" step="0.5" placeholder="m"> m</span><br>${r ? `${L('Troncal 12 AWG', 'Trunk 12 AWG')}: ${fx(r.tr, 2)} % · ${L('tramo al tablero', 'home run')} ${r.pick.g} AWG: ${fx(r.pick.home, 2)} % → ${L('total', 'total')} <b>${fx(r.tot, 2)} %</b> ${r.tot <= 2 ? `<span class="badge ok">≤ 2 %</span>` : `<span class="badge bad">> 2 %</span>`}<br><small>${L(`Calibre mínimo del tramo al tablero que cumple el objetivo de diseño ≤ 2 %: <b>${r.pick.g} AWG</b>. I = ${fx(d.IacTot, 2)} A, R a 75 °C (NEC cap. 9, tabla 8).`, `Minimum home-run gauge meeting the ≤ 2 % design target: <b>${r.pick.g} AWG</b>. I = ${fx(d.IacTot, 2)} A, R at 75 °C (NEC ch. 9, table 8).`)}</small>` : `<span class="badge warn">${L('Dato faltante', 'Missing data')}</span> <small>${L('Escribe las dos longitudes (en metros, de ida) para calcular la elevación de tensión. Sin ellas se recomienda 12 AWG como mínimo.', 'Enter both one-way lengths (meters) to compute voltage rise. Without them, 12 AWG minimum is recommended.')}</small>`}<br><small>${L('Objetivo de diseño: elevación total ≤ 2 % para que los micros no se desconecten por sobretensión (guía del fabricante; verificar la versión vigente).', 'Design target: total rise ≤ 2 % so the micros do not trip on overvoltage (manufacturer guidance; check the current version).')}</small></td></tr>`; })() : ''}
@@ -123,6 +166,10 @@
           <p class="note">${L('Para cambiar el diseño, vuelve a Inicio. Las marcas sugeridas y la revisión legal están en la última pestaña.', 'To change the design, go back to Home. Suggested brands and the legal review are in the last tab.')}</p><div class="btns" style="margin-top:12px"><button class="btn" data-go3="home">${L('← Cambiar el diseño', '← Change the design')}</button><button class="btn pri" data-go3="install">${L('Normativa y equipos →', 'Regulations and equipment →')}</button></div></div>
       </div>`;
       $(target).querySelectorAll('[data-go3]').forEach(x => x.onclick = () => A().go(x.dataset.go3));
+      const rr = () => setTimeout(() => render(c, kind, target), 0);
+      if ($('envTa')) $('envTa').onchange = e => { const v = parseFloat(e.target.value); ENV.Ta = isFinite(v) ? Math.max(-10, Math.min(70, v)) : null; rr(); };
+      if ($('envRoof')) $('envRoof').onchange = e => { ENV.roof = e.target.checked; rr(); };
+      if ($('envN')) $('envN').onchange = e => { const v = parseInt(e.target.value); ENV.nDC = v > 0 ? v : null; rr(); };
       [['lenTrunk', 'trunk'], ['lenHome', 'home']].forEach(([id, k]) => { const i = $(id); if (i) i.onchange = () => { const v = parseFloat(i.value); LEN[k] = isFinite(v) && v >= 0 ? v : null; setTimeout(() => render(c, kind, target), 0); }; });
       [['busBar', 'bar'], ['busMain', 'main']].forEach(([id, k]) => { const i = $(id); if (i) i.onchange = () => { const v = +i.value; if (v > 0) BUS[k] = v; setTimeout(() => render(c, kind, target), 0); }; });
       drawSLD(c, d); init3d(c, d); return;
