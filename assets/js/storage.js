@@ -184,6 +184,7 @@
       next();
     });
   }
+  EXT.ccCalc = ccCalc;
   EXT.ccBox = function (el) {
     if (!el) return;
     if (!A().useTmy() && A().S.site.src === 'tmy' && !CC.tmyReq) { CC.tmyReq = true; A().loadTmy().then(() => { if (el.isConnected) EXT.ccBox(el); }); }

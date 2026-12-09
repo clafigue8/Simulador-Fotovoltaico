@@ -693,7 +693,7 @@
     ];
     $('p-conv').innerHTML = `
       <div class="intro"><h2>${L('Conversión, distribución y carga', 'Conversion, distribution and load')}</h2><p>${L('Controlador de carga, inversor, conductores y línea de distribución hasta la carga. Se calculan la caída de tensión, las pérdidas y la ampacidad de cada tramo.', 'Charge controller, inverter, conductors and the distribution line to the load. Voltage drop, losses and ampacity are computed for each segment.')}</p></div>
-      <div class="card"><h3>${L('Diagrama unifilar', 'Single-line diagram')}</h3><p class="sub">${L('Valores en la condición actual (carga pico).', 'Values at the current condition (peak load).')}</p><div id="sld"></div></div>
+      <div class="card"><div class="chead"><div><h3>${L('Diagrama unifilar', 'Single-line diagram')}</h3><p class="sub">${L('Protecciones, DPS y puesta a tierra calculados con criterios NEC; potencias y pérdidas a carga pico.', 'Protections, SPDs and grounding sized with NEC criteria; power and losses at peak load.')}</p></div><div class="btns"><button class="btn sm" id="sldOffSvg">SVG</button><button class="btn sm" id="sldOffPdf">PDF</button></div></div><div id="sld"></div></div>
       <div class="grid g-3" style="margin-top:24px">
         <div class="card"><h3>${L('Controlador de carga', 'Charge controller')}</h3>
           ${Sel(L('Tipo de seguimiento', 'Tracking type'), 'ctl.mode', [['mppt', L('MPPT ideal (máximo global)', 'Ideal MPPT (global maximum)')], ['po', L('MPPT Perturbar y Observar', 'MPPT Perturb and Observe')], ['pwm', L('PWM (acople directo)', 'PWM (direct coupling)')]])}
@@ -723,6 +723,7 @@
           <div class="btns" style="margin-top:8px"><button class="btn sm" id="ldAdd">+ ${L('Agregar equipo', 'Add appliance')}</button><button class="btn sm" id="ldRiego">💧 ${L('Ejemplo: riego por bombeo', 'Example: pumped irrigation')}</button></div>
           <div class="kpis" style="margin-top:12px">${kpi(L('Potencia pico', 'Peak power'), fx(S.load.P, 0), 'W')}</div>` : ''}
           ${F(L('Factor de potencia', 'Power factor'), 'load.pf', 0.5, 1, 0.01)}
+          ${inv.id !== 'none' ? Sw(L('Motor con variador de frecuencia (bombeo)', 'Motor with variable-frequency drive (pumping)'), 'load.vfd') : ''}
           <div class="kpis" style="margin-top:12px">${kpi(L('Consumo diario', 'Daily consumption'), fx(S.load.P * SYS.LOADPROF[S.load.prof].reduce((a, x) => a + x, 0) / 1000, 2), 'kWh')}</div>
           <div style="margin-top:12px">${chartBox('cLoad', 'h260', 'perfil-carga')}</div>
         </div>
@@ -742,6 +743,9 @@
     bindFields(P, () => { DAY = YEAR = null; refresh(); pageConv(); });
     bindExports(P);
     const ldRedo = () => { DAY = YEAR = null; refresh(); pageConv(); };
+    const sldTxt = () => { const sv = document.querySelector('#sld svg'); return sv && window.PAGES_EXT && window.PAGES_EXT.exportableSVG ? window.PAGES_EXT.exportableSVG(sv) : null; };
+    $('sldOffSvg').onclick = () => { const t = sldTxt(); if (!t) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'image/svg+xml' })); a.download = 'diagrama-unifilar-aislado.svg'; a.click(); };
+    $('sldOffPdf').onclick = () => { const t = sldTxt(); if (!t) return; const w = window.open('', '_blank'); if (!w) return; w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${L('Diagrama unifilar', 'Single-line diagram')}</title><style>body{font-family:Inter,system-ui,sans-serif;margin:10mm}svg{width:100%;height:auto}@page{size:landscape}</style></head><body>${t}</body></html>`); w.document.close(); setTimeout(() => w.print(), 400); };
     P.querySelectorAll('[data-li]').forEach(el => el.addEventListener('change', () => {
       const it = S.load.items[+el.dataset.li], k = el.dataset.k; if (!it) return;
       if (k === 'n') it.n = el.value; else if (k === 't') { const m = /^\s*(\d{1,2})(?::(\d{1,2}))?\s*$/.exec(el.value); if (!m || +m[1] > 23 || +(m[2] || 0) > 59) { el.value = it.t; return; } it.t = String(+m[1]).padStart(2, '0') + ':' + String(+(m[2] || 0)).padStart(2, '0'); } else { const v = parseFloat(el.value); if (!isFinite(v)) return; it[k] = Math.min(+el.max, Math.max(+el.min, v)); }
@@ -770,47 +774,122 @@
   }
   function drawSLD() {
     if (!$('sld') || !OP) return;
-    const C = OP.C, r = OP.r, inv = C.inv, bm = C.bm, W = S.wires;
-    // Diagrama en dos niveles: generación arriba, barra CC al centro, batería abajo y salida (inversor → carga) a la derecha.
-    // Se dibuja con viewBox y ancho 100 %: siempre se ve completo, sin desplazamiento horizontal.
-    const BW = 214, BH = 96;
-    const box = (x, y, label, lines, col, icon) => `<g transform="translate(${x},${y})"><rect width="${BW}" height="${BH}" rx="12" fill="var(--surface2)" stroke="${col}" stroke-width="2.2"/><rect width="8" height="${BH}" rx="4" fill="${col}"/>
-      <text x="${BW / 2 + 4}" y="30" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">${icon} ${label}</text>
-      ${lines.map((t, i) => `<text x="${BW / 2 + 4}" y="${54 + i * 19}" text-anchor="middle" font-size="12.5" fill="var(--muted)">${t}</text>`).join('')}</g>`;
-    const head = (x, y, dir) => { const d = { r: [[x, y], [x - 10, y - 5.5], [x - 10, y + 5.5]], l: [[x, y], [x + 10, y - 5.5], [x + 10, y + 5.5]], d: [[x, y], [x - 5.5, y - 10], [x + 5.5, y - 10]], u: [[x, y], [x - 5.5, y + 10], [x + 5.5, y + 10]] }[dir]; return `<polygon points="${d.map(p => p.join(',')).join(' ')}" fill="var(--axis)"/>`; };
-    const wire = (pts, dir, col) => `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${col || 'var(--axis)'}" stroke-width="2.4" stroke-linejoin="round"/>` + head(...pts[pts.length - 1], dir);
-    const lab = (x, y, a, b, anchor = 'middle') => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="12.5" font-weight="650" fill="var(--ink2)">${a}</text>${b ? `<text x="${x}" y="${y + 17}" text-anchor="${anchor}" font-size="11.5" fill="var(--muted)">${b}</text>` : ''}`;
-    const awg = w => `${w.awg} AWG · ${w.len} m`;
-    const busY = 214, chg = r.Pb >= 0;
-    let h = `<svg viewBox="0 0 1000 430" style="width:100%;height:auto;display:block;max-width:1100px;margin:0 auto" role="img" aria-label="${L('Diagrama unifilar del sistema aislado', 'Single-line diagram of the off-grid system')}">`;
-    // 1) Arreglo FV → controlador
-    h += box(14, 24, L('Arreglo FV', 'PV array'), [`${S.arr.Ns} × ${S.arr.Np} · ${fx(OP.mt.Pmp, 0)} W MPP`, `${fx(r.Vop, 1)} V · ${fx(r.Ipv, 1)} A`], 'var(--s4)', '☀');
-    h += wire([[228, 72], [346, 72]], 'r');
-    h += lab(287, 60, `${fx(r.Pdc, 0)} W`, '') + `<text x="287" y="92" text-anchor="middle" font-size="11.5" fill="var(--muted)">${awg(W.pv)}</text><text x="287" y="108" text-anchor="middle" font-size="11.5" fill="var(--muted)">−${fx(r.loss.pvwire, 1)} W</text>`;
-    h += box(348, 24, L('Controlador', 'Controller'), [S.ctl.mode === 'pwm' ? 'PWM' : S.ctl.mode === 'po' ? 'MPPT P&O' : 'MPPT', `η ${fx((S.ctl.mode === 'pwm' ? 0.98 : S.ctl.eta) * 100, 1)} %`], 'var(--s1)', '⚡');
-    // 2) Controlador → barra CC
-    h += wire([[459, 120], [459, busY - 4]], 'd');
-    h += lab(470, 162, `${fx(r.Pctl, 0)} W`, `${fx(bm.Vn, 0)} V ${L('CC', 'DC')}`, 'start');
-    h += `<line x1="250" y1="${busY}" x2="770" y2="${busY}" stroke="var(--s1)" stroke-width="7" stroke-linecap="round"/>`;
-    h += `<text x="250" y="${busY - 14}" font-size="12" font-weight="700" fill="var(--s1)">${L('Barra CC', 'DC bus')} · ${fx(bm.Vn, 1)} V</text>`;
-    // 3) Barra CC ↔ batería (la flecha indica si carga o descarga)
-    h += chg ? wire([[357, busY + 4], [357, 298]], 'd') : wire([[357, 298], [357, busY + 4]], 'u');
-    h += lab(368, 252, `${chg ? L('cargando', 'charging') : L('descargando', 'discharging')} ${fx(Math.abs(r.Pb), 0)} W`, '', 'start');
-    h += box(250, 300, L('Batería', 'Battery'), [`${fx(bm.Vn, 1)} V · ${fx(bm.Ecap, 1)} kWh`, `SOC ${fx(S.bat.soc0 * 100, 0)} % · ${S.bat.ns} S × ${S.bat.np} P`], 'var(--s3)', '🔋');
-    if (inv.id !== 'none') {
-      // 4) Barra CC → inversor → carga
-      h += wire([[770, busY], [772, busY]], 'r');
-      h += lab(680, busY + 32, `${fx(r.Idc, 1)} A`, `${awg(W.bat)} · −${fx(r.loss.batwire, 1)} W`, 'middle');
-      h += box(772, 166, L('Inversor', 'Inverter'), [`${fx(inv.P, 0)} W · ${inv.Vac} V ${L('CA', 'AC')}`, `${L('pérdida', 'loss')} ${fx(r.loss.inv, 0)} W`], 'var(--s5)', '∿');
-      h += wire([[879, 262], [879, 316]], 'd');
-      h += lab(868, 284, `${fx(r.Iac, 2)} A`, `${awg(W.ac)} · −${fx(r.loss.ac, 1)} W`, 'end');
+    const C = OP.C, r = OP.r, inv = C.inv, bm = C.bm, b = C.bat, W = S.wires, X = window.PAGES_EXT || {};
+    const hasInv = inv.id !== 'none', vfd = hasInv && !!S.load.vfd;
+    /* ---------- Protecciones (criterios NEC 690.8, 690.9, 690.41, 710 y 240.4) ---------- */
+    const BRK = [15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500, 600, 800];
+    const brk = X.brk || (I => BRK.find(v => v >= I) || BRK[BRK.length - 1]);
+    const R = X.ccCalc ? X.ccCalc() : null;
+    const IscA = R ? R.stc.Isc : OP.mt.Isc, VocC = R ? R.cold.Voc : OP.mt.Voc, Np = S.arr.Np;
+    const q1 = brk(1.56 * IscA), fusePV = Np >= 3 ? Math.max(15, Math.ceil(1.56 * IscA / Np / 5) * 5) : 0;
+    const spdDC = Math.ceil(VocC * 1.2 / 50) * 50;
+    const ctlI = R && R.best ? R.best.I : Math.ceil(R ? R.Iout : r.Pctl / bm.Vn);
+    const q2 = brk(1.25 * ctlI);
+    const Vmin = S.bat.ns * (b.Vcut || b.V * 0.85);
+    const Iinv = hasInv ? inv.P / (0.95 * Vmin) : S.load.P / Vmin;
+    const Ibat = Math.max(Iinv, ctlI), fB = brk(1.25 * Ibat), fRow = S.bat.np >= 2 ? brk(1.25 * Ibat / S.bat.np) : 0;
+    const q3 = brk(1.25 * Iinv);
+    const Vac = hasInv ? inv.Vac : bm.Vn, IacInv = hasInv ? inv.P / inv.Vac : 0, q4 = hasInv ? brk(1.25 * IacInv) : 0;
+    const Iload = S.load.P / (Vac * (hasInv ? S.load.pf : 1)), q5 = Math.max(15, brk(1.25 * Iload));
+    const { AMP, AMP_ORDER, SMALL } = SYS.ELEC;
+    const cap = g => Math.min(AMP[g] ? AMP[g][0] : 0, SMALL && SMALL[g] ? SMALL[g] : Infinity);
+    const gaugeFor = A => AMP_ORDER.find(g => cap(g) >= A) || AMP_ORDER[AMP_ORDER.length - 1];
+    const g4 = hasInv ? gaugeFor(q4) : '';
+    const warn = [];
+    const chkW = (w, prot, name) => { const c = cap(w.awg); if (c && c < prot) { warn.push(L(`${name}: ${w.awg} AWG (${c} A) queda por debajo de la protección de ${prot} A → usar ${gaugeFor(prot)} AWG.`, `${name}: ${w.awg} AWG (${c} A) is below the ${prot} A protection → use ${gaugeFor(prot)} AWG.`)); return false; } return true; };
+    const okPV = chkW(W.pv, fusePV || q1, L('Arreglo → controlador', 'Array → controller'));
+    const okBat = chkW(W.bat, fB, L('Baterías → inversor', 'Batteries → inverter'));
+    const okAC = chkW(W.ac, q5, L('Circuito de la carga', 'Load circuit'));
+    /* ---------- Dibujo ---------- */
+    const DC = 'var(--bad)', AC = 'var(--s1)', GN = 'var(--ok)';
+    const T = (x, y, t, o = {}) => `<text x="${x}" y="${y}" text-anchor="${o.a || 'middle'}" font-size="${o.s || 13}" font-weight="${o.w || 400}" fill="${o.c || 'var(--ink2)'}">${t}</text>`;
+    const ln = (x1, y1, x2, y2, c, w = 2.4, dash = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linecap="round"/>`;
+    const box = (x, y, w, h, col, title, lines, icon) => `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="var(--surface2)" stroke="${col}" stroke-width="2"/><rect x="${x}" y="${y}" width="7" height="${h}" rx="3" fill="${col}"/>` +
+      T(x + w / 2 + 3, y + 24, `${icon ? icon + ' ' : ''}${title}`, { s: 15, w: 700, c: 'var(--ink)' }) + lines.map((t, k) => T(x + w / 2 + 3, y + 46 + k * 18, t, { s: 12.5, c: 'var(--muted)' })).join('') + '</g>';
+    const gnd = (x, y) => `<g stroke="${GN}" stroke-width="2" stroke-linecap="round">${ln(x, y, x, y + 10, GN, 2)}${ln(x - 10, y + 10, x + 10, y + 10, GN, 2)}${ln(x - 6, y + 15, x + 6, y + 15, GN, 2)}${ln(x - 2.5, y + 20, x + 2.5, y + 20, GN, 2)}</g>`;
+    // interruptor sobre un conductor: h = horizontal, v = vertical
+    const brkS = (x, y, o, col) => o === 'h' ? `<rect x="${x - 15}" y="${y - 9}" width="30" height="18" rx="2" fill="var(--surface)" stroke="${col}" stroke-width="2"/>${ln(x - 9, y + 6, x + 9, y - 6, col, 2)}` : `<rect x="${x - 9}" y="${y - 15}" width="18" height="30" rx="2" fill="var(--surface)" stroke="${col}" stroke-width="2"/>${ln(x - 6, y + 9, x + 6, y - 9, col, 2)}`;
+    const fuseS = (x, y, o, col) => o === 'h' ? `<rect x="${x - 16}" y="${y - 6}" width="32" height="12" rx="2" fill="var(--surface)" stroke="${col}" stroke-width="2"/>${ln(x - 16, y, x + 16, y, col, 1.4)}` : `<rect x="${x - 6}" y="${y - 16}" width="12" height="32" rx="2" fill="var(--surface)" stroke="${col}" stroke-width="2"/>${ln(x, y - 16, x, y + 16, col, 1.4)}`;
+    const spd = (x, y, col) => `${ln(x, y, x, y + 16, col, 2)}<rect x="${x - 11}" y="${y + 16}" width="22" height="26" rx="2" fill="var(--surface)" stroke="${col}" stroke-width="2"/><polyline points="${x + 3},${y + 20} ${x - 4},${y + 30} ${x + 4},${y + 30} ${x - 3},${y + 39}" fill="none" stroke="${col}" stroke-width="1.8"/>${gnd(x, y + 42)}`;
+    const arrow = (x, y, dir, col) => { const d = { r: [[x, y], [x - 9, y - 5], [x - 9, y + 5]], l: [[x, y], [x + 9, y - 5], [x + 9, y + 5]], d: [[x, y], [x - 5, y - 9], [x + 5, y - 9]], u: [[x, y], [x - 5, y + 9], [x + 5, y + 9]] }[dir]; return `<polygon points="${d.map(p => p.join(',')).join(' ')}" fill="${col}"/>`; };
+    const wl = w => `${w.awg} AWG · ${w.len} m`;
+    let h = `<svg viewBox="0 0 1200 720" style="width:100%;height:auto;display:block;max-width:1200px;margin:0 auto" role="img" aria-label="${L('Diagrama unifilar del sistema aislado con protecciones y puesta a tierra', 'Single-line diagram of the off-grid system with protections and grounding')}" font-family="Inter, system-ui, sans-serif">`;
+    // leyenda
+    h += ln(24, 22, 56, 22, DC, 3) + T(62, 26, L('Corriente continua (CC)', 'Direct current (DC)'), { a: 'start', s: 12 }) + ln(250, 22, 282, 22, AC, 3) + T(288, 26, L('Corriente alterna (CA)', 'Alternating current (AC)'), { a: 'start', s: 12 }) + ln(470, 22, 502, 22, GN, 3) + T(508, 26, L('Puesta a tierra', 'Grounding'), { a: 'start', s: 12 });
+    // 1) Arreglo FV con sus filas
+    const ax = 20, ay = 50, aw = 250, ah = 150;
+    h += `<rect x="${ax}" y="${ay}" width="${aw}" height="${ah}" rx="10" fill="var(--surface2)" stroke="var(--s4)" stroke-width="2"/><rect x="${ax}" y="${ay}" width="7" height="${ah}" rx="3" fill="var(--s4)"/>`;
+    h += T(ax + aw / 2 + 3, ay + 24, `☀ ${L('Arreglo FV', 'PV array')}`, { s: 15, w: 700, c: 'var(--ink)' }) + T(ax + aw / 2 + 3, ay + 44, `${S.arr.Ns} S × ${S.arr.Np} P · ${fx(OP.mt.Pmp, 0)} W`, { s: 12.5, c: 'var(--muted)' });
+    const cs = Math.min(S.arr.Ns, 8), rs2 = Math.min(S.arr.Np, 4), pw = Math.min(24, 190 / cs - 4), ph = Math.min(16, 70 / rs2 - 4), gx = ax + aw / 2 + 3 - (cs * (pw + 4)) / 2;
+    for (let i2 = 0; i2 < rs2; i2++) for (let k = 0; k < cs; k++) h += `<rect x="${gx + k * (pw + 4)}" y="${ay + 56 + i2 * (ph + 4)}" width="${pw}" height="${ph}" fill="var(--s1)" opacity=".75" rx="1.5"/>`;
+    h += T(ax + aw / 2 + 3, ay + ah - 12, `V<tspan font-size="9">oc</tspan> ${L('frío', 'cold')} ${fx(VocC, 1)} V · I<tspan font-size="9">sc</tspan> ${fx(IscA, 1)} A${fusePV ? ` · gPV ${fusePV} A/${L('fila', 'string')}` : ''}`, { s: 12, c: 'var(--muted)' });
+    h += gnd(ax + 30, ay + ah) + T(ax + 46, ay + ah + 20, L('marcos', 'frames'), { a: 'start', s: 11, c: GN });
+    // 2) Arreglo → Q1 → DPS → controlador
+    const y1 = 112, cx = 540, cw = 230;
+    h += ln(ax + aw, y1, cx, y1, DC, 2.6) + arrow(cx, y1, 'r', DC) + brkS(340, y1, 'h', DC);
+    h += T(340, y1 - 18, `Q1 · ${q1} A ${L('CC', 'DC')} 2P`, { s: 12.5, w: 700 }) + T(340, y1 + 28, `≥ ${Math.ceil(VocC / 10) * 10} V · 1.56 × I<tspan font-size="9">sc</tspan>`, { s: 11.5, c: 'var(--muted)' });
+    h += spd(420, y1, DC) + T(436, y1 + 34, `${L('DPS CC', 'DC SPD')} T2`, { a: 'start', s: 11.5, w: 650 }) + T(436, y1 + 49, `U<tspan font-size="8">cpv</tspan> ≥ ${spdDC} V`, { a: 'start', s: 11, c: 'var(--muted)' });
+    h += T(480, y1 - 18, `${fx(r.Pdc, 0)} W`, { s: 12.5, w: 700 }) + T(480, y1 - 34, `${wl(W.pv)}${okPV ? '' : ' ⚠'}`, { s: 11.5, c: okPV ? 'var(--muted)' : 'var(--bad)' });
+    const ctlName = R && R.best ? `MPPT ${R.best.voc} V / ${R.best.I} A` : (S.ctl.mode === 'pwm' ? 'PWM' : 'MPPT');
+    h += box(cx, 60, cw, 104, 'var(--s1)', L('Controlador', 'Controller'), [ctlName, `η ${fx((S.ctl.mode === 'pwm' ? 0.98 : S.ctl.eta) * 100, 1)} %`], '⚡') + gnd(cx + cw - 22, 164);
+    // 3) Controlador → Q2 → barra CC
+    const busY = 300, bx1 = 110, bx2 = 880, cxm = cx + cw / 2;
+    h += ln(cxm, 164, cxm, busY, DC, 2.6) + brkS(cxm, 232, 'v', DC);
+    h += T(cxm + 16, 226, `Q2 · ${q2} A ${L('CC', 'DC')}`, { a: 'start', s: 12.5, w: 700 }) + T(cxm + 16, 243, `${fx(r.Pctl, 0)} W · 1.25 × ${ctlI} A`, { a: 'start', s: 11.5, c: 'var(--muted)' });
+    h += ln(bx1, busY, bx2, busY, DC, 7) + T(bx1, busY - 12, `${L('Barra CC', 'DC bus')} (+/−) · ${fx(bm.Vn, 1)} V`, { a: 'start', s: 12.5, w: 700, c: DC });
+    // 4) Barra → fusible clase T → baterías
+    const btx = 250, by = 420, bw2 = 260, bh = 150, chg = r.Pb >= 0;
+    h += ln(btx, busY, btx, by, DC, 2.6) + fuseS(btx, 360, 'v', DC) + (chg ? arrow(btx, by, 'd', DC) : arrow(btx, busY + 4, 'u', DC));
+    h += T(btx + 14, 352, `F1 · ${L('clase T', 'class T')} ${fB} A`, { a: 'start', s: 12.5, w: 700 }) + T(btx + 14, 369, `+ ${L('seccionador', 'disconnect')}`, { a: 'start', s: 11.5, c: 'var(--muted)' }) + T(btx + 14, 395, `${chg ? L('cargando', 'charging') : L('descargando', 'discharging')} ${fx(Math.abs(r.Pb), 0)} W`, { a: 'start', s: 11.5, c: 'var(--muted)' });
+    h += `<rect x="${btx - bw2 / 2}" y="${by}" width="${bw2}" height="${bh}" rx="10" fill="var(--surface2)" stroke="var(--s3)" stroke-width="2"/><rect x="${btx - bw2 / 2}" y="${by}" width="7" height="${bh}" rx="3" fill="var(--s3)"/>`;
+    h += T(btx + 3, by + 24, `🔋 ${L('Baterías', 'Batteries')}`, { s: 15, w: 700, c: 'var(--ink)' }) + T(btx + 3, by + 44, `${S.bat.ns} S × ${S.bat.np} P · ${fx(bm.Vn, 1)} V · ${fx(bm.Ecap, 1)} kWh`, { s: 12.5, c: 'var(--muted)' });
+    const bc = Math.min(S.bat.ns, 6), br = Math.min(S.bat.np, 3), cw2 = Math.min(34, 200 / bc - 6), ch2 = 18, bgx = btx + 3 - (bc * (cw2 + 6)) / 2;
+    for (let i2 = 0; i2 < br; i2++) for (let k = 0; k < bc; k++) h += `<rect x="${bgx + k * (cw2 + 6)}" y="${by + 56 + i2 * (ch2 + 6)}" width="${cw2}" height="${ch2}" rx="2" fill="none" stroke="var(--s3)" stroke-width="1.6"/>`;
+    h += T(btx + 3, by + bh - 12, fRow ? `${L('Fusible por fila', 'Fuse per string')}: ${fRow} A` : `SOC ${fx(S.bat.soc0 * 100, 0)} %`, { s: 12, c: 'var(--muted)' });
+    // 5) Barra → Q3 → inversor → Q4 → tablero CA
+    const ix = 950, iy = 246, iw = 230, ih = 108;
+    if (hasInv) {
+      h += ln(bx2, busY, ix, busY, DC, 2.6) + arrow(ix, busY, 'r', DC) + brkS(912, busY, 'h', DC);
+      h += T(912, busY + 30, `Q3 · ${q3} A`, { s: 12.5, w: 700 }) + T(780, busY + 30, `${fx(r.Idc, 1)} A · ${wl(W.bat)}${okBat ? '' : ' ⚠'}`, { s: 11.5, c: okBat ? 'var(--muted)' : 'var(--bad)' });
+      h += box(ix, iy, iw, ih, 'var(--s5)', L('Inversor', 'Inverter'), [`${fx(inv.P, 0)} W · ${inv.Vac} V ${L('CA', 'AC')}`, `${L('pérdida', 'loss')} ${fx(r.loss.inv, 0)} W`], '∿') + gnd(ix + iw - 22, iy + ih);
+      const tx = 950, ty = 440, tw = 230, th = 92, xm = ix + iw / 2;
+      h += ln(xm, iy + ih, xm, ty, AC, 2.6) + brkS(xm, 396, 'v', AC) + T(xm - 16, 392, `Q4 · ${q4} A 2P`, { a: 'end', s: 12.5, w: 700 }) + T(xm - 16, 409, `${g4} AWG`, { a: 'end', s: 11.5, c: 'var(--muted)' });
+      h += box(tx, ty, tw, th, AC, L('Tablero CA', 'AC panel'), [`Q5 · ${L('circuito', 'circuit')} ${q5} A 2P`, `${L('DPS CA', 'AC SPD')} T2 · ${inv.Vac === 240 ? '120/240' : inv.Vac} V`], '▦') + gnd(tx + tw - 22, ty + th);
+      // 6) Tablero → (variador → motor) o carga
+      const ly = ty + th / 2, lx2 = tx;
+      if (vfd) {
+        const vx = 610, vw = 190;
+        h += ln(lx2, ly, vx + vw, ly, AC, 2.6) + arrow(vx + vw, ly, 'l', AC);
+        h += T((vx + vw + lx2) / 2, ly - 14, `${fx(Iload, 1)} A`, { s: 12.5, w: 700 }) + T((vx + vw + lx2) / 2, ly + 22, `${wl(W.ac)}${okAC ? '' : ' ⚠'}`, { s: 11.5, c: okAC ? 'var(--muted)' : 'var(--bad)' });
+        h += box(vx, ly - 46, vw, 92, 'var(--s6)', L('Variador', 'VFD'), [`1~ ${inv.Vac} V → 3~`, L('arranque suave', 'soft start')], '⚙') + gnd(vx + 22, ly + 46);
+        h += ln(vx, ly, 560, ly, AC, 2.6) + `<circle cx="532" cy="${ly}" r="28" fill="var(--surface2)" stroke="var(--s2)" stroke-width="2.2"/>` + T(532, ly + 2, 'M', { s: 17, w: 700, c: 'var(--ink)' }) + T(532, ly + 17, '3~', { s: 11 });
+        h += gnd(532, ly + 28) + T(532, ly + 70, `${L('Bomba', 'Pump')} · ${fx(r.served, 0)} W`, { s: 12, w: 650 });
+      } else {
+        const lx = 600, lw = 180;
+        h += ln(lx2, ly, lx + lw, ly, AC, 2.6) + arrow(lx + lw, ly, 'l', AC);
+        h += T((lx + lw + lx2) / 2, ly - 14, `${fx(r.Iac, 2)} A`, { s: 12.5, w: 700 }) + T((lx + lw + lx2) / 2, ly + 22, `${wl(W.ac)} · −${fx(r.loss.ac, 1)} W${okAC ? '' : ' ⚠'}`, { s: 11.5, c: okAC ? 'var(--muted)' : 'var(--bad)' });
+        h += box(lx, ly - 46, lw, 92, 'var(--s2)', L('Carga', 'Load'), [`${fx(r.served, 0)} W`, r.note === 'lvd' ? L('desconectada (LVD)', 'disconnected (LVD)') : `FP ${S.load.pf}`], '⏻');
+      }
     } else {
-      h += wire([[770, busY], [879, busY], [879, 316]], 'd');
-      h += lab(868, 284, `${fx(r.Iac, 2)} A ${L('CC', 'DC')}`, `${awg(W.ac)} · −${fx(r.loss.ac, 1)} W`, 'end');
+      h += ln(bx2, busY, 1000, busY, DC, 2.6) + ln(1000, busY, 1000, 440, DC, 2.6) + arrow(1000, 440, 'd', DC) + brkS(1000, 380, 'v', DC) + T(1016, 384, `Q5 · ${q5} A ${L('CC', 'DC')}`, { a: 'start', s: 12.5, w: 700 });
+      h += box(900, 442, 230, 92, 'var(--s2)', L('Carga CC', 'DC load'), [`${fx(r.served, 0)} W`, `${fx(r.Iac, 2)} A`], '⏻');
     }
-    h += box(772, 318, L('Carga', 'Load'), [`${fx(r.served, 0)} W`, r.note === 'lvd' ? L('desconectada (LVD)', 'disconnected (LVD)') : `FP ${S.load.pf}`], 'var(--s2)', '⏻');
+    // 7) Puesta a tierra y notas
+    h += `<g>${ln(24, 606, 300, 606, GN, 5)}${gnd(162, 606)}</g>` + T(24, 596, L('Barra de tierra', 'Ground bar'), { a: 'start', s: 12.5, w: 700, c: GN });
+    h += T(24, 648, L('Varilla copperweld 5/8" × 8 ft · Cu desnudo 6 AWG · R ≤ 25 Ω', 'Copperweld rod 5/8" × 8 ft · bare Cu 6 AWG · R ≤ 25 Ω'), { a: 'start', s: 12, c: 'var(--muted)' });
+    h += T(24, 666, L('Negativo CC unido a tierra en un solo punto; marcos, DPS y carcasas a la barra.', 'DC negative bonded to ground at one point; frames, SPDs and enclosures to the bar.'), { a: 'start', s: 12, c: 'var(--muted)' });
+    h += T(24, 684, L('Protecciones: FV 1.56 × Isc · demás circuitos 1.25 × I (NEC 690.8, 690.9, 240.4)', 'Protections: PV 1.56 × Isc · other circuits 1.25 × I (NEC 690.8, 690.9, 240.4)'), { a: 'start', s: 12, c: 'var(--muted)' });
+    // cuadro de título
+    const site = S.site.city === 'custom' ? `${fx(S.site.lat, 3)}°, ${fx(S.site.lon, 3)}°` : CITIES[S.site.city].name;
+    h += `<rect x="760" y="590" width="420" height="116" fill="var(--surface)" stroke="var(--line)" stroke-width="1.5"/>${ln(760, 618, 1180, 618, 'var(--line)', 1.2)}`;
+    h += T(772, 609, L('DIAGRAMA UNIFILAR · SISTEMA FV AISLADO', 'SINGLE-LINE DIAGRAM · OFF-GRID PV SYSTEM'), { a: 'start', s: 12.5, w: 700, c: 'var(--ink)' });
+    h += T(772, 640, `${L('Sitio', 'Site')}: ${esc(site)}`, { a: 'start', s: 12 });
+    h += T(772, 660, `${fx(OP.mt.Pmp / 1000, 2)} kWp · ${fx(bm.Ecap, 1)} kWh · ${hasInv ? fx(inv.P / 1000, 1) + ' kW' : L('sin inversor', 'no inverter')}`, { a: 'start', s: 12 });
+    h += T(772, 680, `${L('Valores a carga pico', 'Values at peak load')} · ${S.site.date} · ${L('sin escala', 'not to scale')}`, { a: 'start', s: 12, c: 'var(--muted)' });
+    h += T(772, 698, 'simuladorfotovoltaico.online', { a: 'start', s: 11.5, c: 'var(--muted)' });
     h += '</svg>';
-    $('sld').innerHTML = h;
+    const wbox = warn.length ? `<div class="alert warn" style="margin-top:10px">⚠ ${warn.join('<br>⚠ ')}</div>` : '';
+    $('sld').innerHTML = h + wbox;
   }
 
   /* ======================= Página 6: Simulación ======================= */

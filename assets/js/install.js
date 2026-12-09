@@ -168,6 +168,7 @@
     </tbody></table></div><p class="note"><b>${L('Etiquetas.', 'Tags.')}</b> ${L('N: referencia normativa (NEC 2023 / IEC); en Honduras aplica lo que adopte la autoridad competente. R: recomendación de diseño. S: cálculo o supuesto del simulador. P: dato pendiente.', 'N: normative reference (NEC 2023 / IEC); in Honduras what the authority adopts applies. R: design recommendation. S: simulator calculation or assumption. P: pending data.')}</p>`;
   }
   EXT.memoHTML = c => memoHTML(c, design(c));
+  EXT.brk = brk; EXT.exportableSVG = exportableSVG;
   EXT.sldSVG = () => { const sv = document.querySelector('#sld2 svg'); return sv ? exportableSVG(sv) : null; };
   // SVG autónomo: resuelve las variables CSS y agrega fondo blanco
   function exportableSVG(sv) {
