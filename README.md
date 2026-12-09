@@ -86,7 +86,7 @@ Interactive simulator of a stand-alone photovoltaic system, from a single cell u
 - **Real commercial modules** (CEC database) with automatic parameter fitting (Villalva method) and **validation against the datasheet** (error below 0.4 %).
 - **Single-diode model with Bishop reverse breakdown**: hot-spot power of shaded cells, Schottky bypass and blocking diodes.
 - **Perturb and Observe MPPT** that can get trapped on a local maximum under partial shading.
-- **Real hourly weather data** (PVGIS typical meteorological year) for five cities in Honduras; Hay–Davies transposition, incidence-angle, soiling, mismatch and degradation losses; Faiman cell temperature.
+- **Real hourly weather data** (PVGIS typical meteorological year) for six locations in Honduras; Hay–Davies transposition, incidence-angle, soiling, mismatch and degradation losses; Faiman cell temperature.
 - **Battery catalog** (lead-acid, AGM, gel, LiFePO₄) with Shepherd model, Peukert law and cycle life; inverters with efficiency curve; **conductors and distribution line** with voltage drop, losses and ampacity.
 - **Daily and full-year hourly simulation** with energy-flow and loss breakdown. Every chart exports to high-resolution PNG and CSV.
 
