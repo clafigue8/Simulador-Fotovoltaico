@@ -32,6 +32,7 @@
     { id: 'inv2k24', name: { es: '2 000 W · 24 V CC · 120 V CA', en: '2,000 W · 24 V DC · 120 V AC' }, P: 2000, Vdc: 24, Vac: 120, eta: 0.92 },
     { id: 'inv3k24', name: { es: '3 000 W · 24 V CC · 120/240 V CA', en: '3,000 W · 24 V DC · 120/240 V AC' }, P: 3000, Vdc: 24, Vac: 240, eta: 0.93 },
     { id: 'inv5k48', name: { es: '5 000 W · 48 V CC · 120/240 V CA (inversor-cargador)', en: '5,000 W · 48 V DC · 120/240 V AC (inverter-charger)' }, P: 5000, Vdc: 48, Vac: 240, eta: 0.94 },
+    { id: 'inv6k48', name: { es: '6 000 W · 48 V CC · 120/240 V CA (inversor-cargador)', en: '6,000 W · 48 V DC · 120/240 V AC (inverter-charger)' }, P: 6000, Vdc: 48, Vac: 240, eta: 0.94 },
     { id: 'none', name: { es: 'Sin inversor (carga en CC)', en: 'No inverter (DC load)' }, P: 1e9, Vdc: 0, Vac: 0, eta: 1 }
   ];
   // Pérdidas: P_in = P_out + P0 + k·P_out²/Pn, con eficiencia máxima a 25 % de carga
@@ -51,8 +52,10 @@
   const AWG = [
     { g: '14', A: 2.08, amp: 20 }, { g: '12', A: 3.31, amp: 25 }, { g: '10', A: 5.26, amp: 35 },
     { g: '8', A: 8.37, amp: 50 }, { g: '6', A: 13.3, amp: 65 }, { g: '4', A: 21.2, amp: 85 },
-    { g: '2', A: 33.6, amp: 115 }, { g: '1/0', A: 53.5, amp: 150 }, { g: '2/0', A: 67.4, amp: 175 },
-    { g: '4/0', A: 107, amp: 230 }
+    { g: '3', A: 26.7, amp: 100 }, { g: '2', A: 33.6, amp: 115 }, { g: '1', A: 42.4, amp: 130 },
+    { g: '1/0', A: 53.5, amp: 150 }, { g: '2/0', A: 67.4, amp: 175 }, { g: '3/0', A: 85.0, amp: 200 },
+    { g: '4/0', A: 107, amp: 230 }, { g: '250 kcmil', A: 127, amp: 255 }, { g: '350 kcmil', A: 177, amp: 310 },
+    { g: '500 kcmil', A: 253, amp: 380 }
   ];
   const AMP = { '14': [20, 25], '12': [25, 30], '10': [35, 40], '8': [50, 55], '6': [65, 75], '4': [85, 95], '3': [100, 115], '2': [115, 130], '1': [130, 145], '1/0': [150, 170], '2/0': [175, 195], '3/0': [200, 225], '4/0': [230, 260], '250 kcmil': [255, 290], '350 kcmil': [310, 350], '500 kcmil': [380, 430] };
   const AMP_ORDER = ['14', '12', '10', '8', '6', '4', '3', '2', '1', '1/0', '2/0', '3/0', '4/0', '250 kcmil', '350 kcmil', '500 kcmil'];

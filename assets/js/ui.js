@@ -682,7 +682,7 @@
   /* ======================= Página 5: Conversión y distribución ======================= */
   function pageConv() {
     const C = SIM.components(S), bm = C.bm, inv = C.inv, r = OP ? OP.r : null;
-    const awgOpts = SYS.AWG.map(a => [a.g, `${a.g} AWG · ${a.A} mm²`]), matOpts = [['cu', L('Cobre', 'Copper')], ['al', L('Aluminio', 'Aluminum')]];
+    const awgOpts = SYS.AWG.map(a => [a.g, `${a.g}${/kcmil/.test(a.g) ? '' : ' AWG'} · ${a.A} mm²`]), matOpts = [['cu', L('Cobre', 'Copper')], ['al', L('Aluminio', 'Aluminum')]];
     const Vac = inv.id === 'none' ? bm.Vn : inv.Vac;
     const Ipv = OP && OP.mt ? OP.mt.Imp : 0, Vpv = OP && OP.mt ? OP.mt.Vmp : 0;
     const PinvIn = SYS.invInput(inv, S.load.P), Ibat = PinvIn / bm.Vn, Iac = S.load.P / (Vac * S.load.pf);
@@ -797,7 +797,7 @@
     const g4 = hasInv ? gaugeFor(q4) : '';
     const warn = [];
     const chkW = (w, prot, name) => { const c = cap(w.awg); if (c && c < prot) { warn.push(L(`${name}: ${w.awg} AWG (${c} A) queda por debajo de la protección de ${prot} A → usar ${gaugeFor(prot)} AWG.`, `${name}: ${w.awg} AWG (${c} A) is below the ${prot} A protection → use ${gaugeFor(prot)} AWG.`)); return false; } return true; };
-    const okPV = chkW(W.pv, fusePV || q1, L('Arreglo → controlador', 'Array → controller'));
+    const okPV = chkW(W.pv, q1, L('Arreglo → controlador', 'Array → controller'));
     const okBat = chkW(W.bat, fB, L('Baterías → inversor', 'Batteries → inverter'));
     const okAC = chkW(W.ac, q5, L('Circuito de la carga', 'Load circuit'));
     /* ---------- Dibujo ---------- */
