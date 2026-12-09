@@ -669,7 +669,7 @@
     ];
     $('p-conv').innerHTML = `
       <div class="intro"><h2>${L('Conversión, distribución y carga', 'Conversion, distribution and load')}</h2><p>${L('Controlador de carga, inversor, conductores y línea de distribución hasta la carga. Se calculan la caída de tensión, las pérdidas y la ampacidad de cada tramo.', 'Charge controller, inverter, conductors and the distribution line to the load. Voltage drop, losses and ampacity are computed for each segment.')}</p></div>
-      <div class="card"><h3>${L('Diagrama unifilar', 'Single-line diagram')}</h3><p class="sub">${L('Valores en la condición actual (carga pico).', 'Values at the current condition (peak load).')}</p><div style="overflow-x:auto" id="sld"></div></div>
+      <div class="card"><h3>${L('Diagrama unifilar', 'Single-line diagram')}</h3><p class="sub">${L('Valores en la condición actual (carga pico).', 'Values at the current condition (peak load).')}</p><div id="sld"></div></div>
       <div class="grid g-3" style="margin-top:24px">
         <div class="card"><h3>${L('Controlador de carga', 'Charge controller')}</h3>
           ${Sel(L('Tipo de seguimiento', 'Tracking type'), 'ctl.mode', [['mppt', L('MPPT ideal (máximo global)', 'Ideal MPPT (global maximum)')], ['po', L('MPPT Perturbar y Observar', 'MPPT Perturb and Observe')], ['pwm', L('PWM (acople directo)', 'PWM (direct coupling)')]])}
@@ -727,22 +727,45 @@
   }
   function drawSLD() {
     if (!$('sld') || !OP) return;
-    const C = OP.C, r = OP.r, inv = C.inv;
-    const box = (x, label, val, col) => `<g transform="translate(${x},40)"><rect width="170" height="84" rx="10" fill="var(--surface2)" stroke="${col}" stroke-width="2"/><text x="85" y="28" text-anchor="middle" font-size="14" font-weight="650" fill="var(--ink)">${label}</text><text x="85" y="52" text-anchor="middle" font-size="12" fill="var(--muted)">${val[0]}</text><text x="85" y="70" text-anchor="middle" font-size="12" fill="var(--muted)">${val[1] || ''}</text></g>`;
-    const arrow = (x1, x2, lab, sub) => `<line x1="${x1}" y1="82" x2="${x2 - 6}" y2="82" stroke="var(--axis)" stroke-width="2"/><polygon points="${x2},82 ${x2 - 9},77 ${x2 - 9},87" fill="var(--axis)"/><text x="${(x1 + x2) / 2}" y="70" text-anchor="middle" font-size="12" fill="var(--ink2)" font-weight="600">${lab}</text><text x="${(x1 + x2) / 2}" y="104" text-anchor="middle" font-size="11.5" fill="var(--muted)">${sub}</text>`;
-    const bm = C.bm;
-    let h = `<svg width="1260" height="160" viewBox="0 0 1260 160" style="min-width:1060px;width:100%;height:auto">`;
-    h += box(0, L('Arreglo FV', 'PV array'), [`${fx(OP.mt.Pmp, 0)} W MPP`, `${fx(r.Vop, 1)} V · ${fx(r.Ipv, 1)} A`], 'var(--s4)');
-    h += arrow(170, 260, `${fx(r.Pdc, 0)} W`, `−${fx(r.loss.pvwire, 1)} W ${L('cable', 'cable')}`);
-    h += box(260, L('Controlador', 'Controller'), [S.ctl.mode === 'pwm' ? 'PWM' : S.ctl.mode === 'po' ? 'MPPT P&O' : 'MPPT', `η ${fx((S.ctl.mode === 'pwm' ? 0.98 : S.ctl.eta) * 100, 1)} %`], 'var(--s1)');
-    h += arrow(430, 520, `${fx(r.Pctl, 0)} W`, `${fx(bm.Vn, 0)} V ${L('CC', 'DC')}`);
-    h += box(520, L('Batería', 'Battery'), [`${fx(bm.Vn, 1)} V · ${fx(bm.Ecap, 1)} kWh · SOC ${fx(S.bat.soc0 * 100, 0)} %`, `${r.Pb >= 0 ? L('cargando', 'charging') : L('descargando', 'discharging')} ${fx(Math.abs(r.Pb), 0)} W`], 'var(--s3)');
+    const C = OP.C, r = OP.r, inv = C.inv, bm = C.bm, W = S.wires;
+    // Diagrama en dos niveles: generación arriba, barra CC al centro, batería abajo y salida (inversor → carga) a la derecha.
+    // Se dibuja con viewBox y ancho 100 %: siempre se ve completo, sin desplazamiento horizontal.
+    const BW = 214, BH = 96;
+    const box = (x, y, label, lines, col, icon) => `<g transform="translate(${x},${y})"><rect width="${BW}" height="${BH}" rx="12" fill="var(--surface2)" stroke="${col}" stroke-width="2.2"/><rect width="8" height="${BH}" rx="4" fill="${col}"/>
+      <text x="${BW / 2 + 4}" y="30" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">${icon} ${label}</text>
+      ${lines.map((t, i) => `<text x="${BW / 2 + 4}" y="${54 + i * 19}" text-anchor="middle" font-size="12.5" fill="var(--muted)">${t}</text>`).join('')}</g>`;
+    const head = (x, y, dir) => { const d = { r: [[x, y], [x - 10, y - 5.5], [x - 10, y + 5.5]], l: [[x, y], [x + 10, y - 5.5], [x + 10, y + 5.5]], d: [[x, y], [x - 5.5, y - 10], [x + 5.5, y - 10]], u: [[x, y], [x - 5.5, y + 10], [x + 5.5, y + 10]] }[dir]; return `<polygon points="${d.map(p => p.join(',')).join(' ')}" fill="var(--axis)"/>`; };
+    const wire = (pts, dir, col) => `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${col || 'var(--axis)'}" stroke-width="2.4" stroke-linejoin="round"/>` + head(...pts[pts.length - 1], dir);
+    const lab = (x, y, a, b, anchor = 'middle') => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="12.5" font-weight="650" fill="var(--ink2)">${a}</text>${b ? `<text x="${x}" y="${y + 17}" text-anchor="${anchor}" font-size="11.5" fill="var(--muted)">${b}</text>` : ''}`;
+    const awg = w => `${w.awg} AWG · ${w.len} m`;
+    const busY = 214, chg = r.Pb >= 0;
+    let h = `<svg viewBox="0 0 1000 430" style="width:100%;height:auto;display:block;max-width:1100px;margin:0 auto" role="img" aria-label="${L('Diagrama unifilar del sistema aislado', 'Single-line diagram of the off-grid system')}">`;
+    // 1) Arreglo FV → controlador
+    h += box(14, 24, L('Arreglo FV', 'PV array'), [`${S.arr.Ns} × ${S.arr.Np} · ${fx(OP.mt.Pmp, 0)} W MPP`, `${fx(r.Vop, 1)} V · ${fx(r.Ipv, 1)} A`], 'var(--s4)', '☀');
+    h += wire([[228, 72], [346, 72]], 'r');
+    h += lab(287, 60, `${fx(r.Pdc, 0)} W`, '') + `<text x="287" y="92" text-anchor="middle" font-size="11.5" fill="var(--muted)">${awg(W.pv)}</text><text x="287" y="108" text-anchor="middle" font-size="11.5" fill="var(--muted)">−${fx(r.loss.pvwire, 1)} W</text>`;
+    h += box(348, 24, L('Controlador', 'Controller'), [S.ctl.mode === 'pwm' ? 'PWM' : S.ctl.mode === 'po' ? 'MPPT P&O' : 'MPPT', `η ${fx((S.ctl.mode === 'pwm' ? 0.98 : S.ctl.eta) * 100, 1)} %`], 'var(--s1)', '⚡');
+    // 2) Controlador → barra CC
+    h += wire([[459, 120], [459, busY - 4]], 'd');
+    h += lab(470, 162, `${fx(r.Pctl, 0)} W`, `${fx(bm.Vn, 0)} V ${L('CC', 'DC')}`, 'start');
+    h += `<line x1="250" y1="${busY}" x2="770" y2="${busY}" stroke="var(--s1)" stroke-width="7" stroke-linecap="round"/>`;
+    h += `<text x="250" y="${busY - 14}" font-size="12" font-weight="700" fill="var(--s1)">${L('Barra CC', 'DC bus')} · ${fx(bm.Vn, 1)} V</text>`;
+    // 3) Barra CC ↔ batería (la flecha indica si carga o descarga)
+    h += chg ? wire([[357, busY + 4], [357, 298]], 'd') : wire([[357, 298], [357, busY + 4]], 'u');
+    h += lab(368, 252, `${chg ? L('cargando', 'charging') : L('descargando', 'discharging')} ${fx(Math.abs(r.Pb), 0)} W`, '', 'start');
+    h += box(250, 300, L('Batería', 'Battery'), [`${fx(bm.Vn, 1)} V · ${fx(bm.Ecap, 1)} kWh`, `SOC ${fx(S.bat.soc0 * 100, 0)} % · ${S.bat.ns} S × ${S.bat.np} P`], 'var(--s3)', '🔋');
     if (inv.id !== 'none') {
-      h += arrow(690, 780, `${fx(r.Idc, 1)} A`, `−${fx(r.loss.batwire, 1)} W ${L('cable', 'cable')}`);
-      h += box(780, L('Inversor', 'Inverter'), [`${fx(inv.P, 0)} W · ${inv.Vac} V ${L('CA', 'AC')}`, `${L('pérdida', 'loss')} ${fx(r.loss.inv, 0)} W`], 'var(--s5)');
-      h += arrow(950, 1060, `${fx(r.Iac, 2)} A`, `${S.wires.ac.len} m · −${fx(r.loss.ac, 1)} W`);
-    } else h += arrow(690, 1060, `${fx(r.Iac, 2)} A ${L('CC', 'DC')}`, `${S.wires.ac.len} m · −${fx(r.loss.ac, 1)} W`);
-    h += box(1060, L('Carga', 'Load'), [`${fx(r.served, 0)} W`, r.note === 'lvd' ? L('desconectada (LVD)', 'disconnected (LVD)') : `FP ${S.load.pf}`], 'var(--s2)');
+      // 4) Barra CC → inversor → carga
+      h += wire([[770, busY], [772, busY]], 'r');
+      h += lab(680, busY + 32, `${fx(r.Idc, 1)} A`, `${awg(W.bat)} · −${fx(r.loss.batwire, 1)} W`, 'middle');
+      h += box(772, 166, L('Inversor', 'Inverter'), [`${fx(inv.P, 0)} W · ${inv.Vac} V ${L('CA', 'AC')}`, `${L('pérdida', 'loss')} ${fx(r.loss.inv, 0)} W`], 'var(--s5)', '∿');
+      h += wire([[879, 262], [879, 316]], 'd');
+      h += lab(868, 284, `${fx(r.Iac, 2)} A`, `${awg(W.ac)} · −${fx(r.loss.ac, 1)} W`, 'end');
+    } else {
+      h += wire([[770, busY], [879, busY], [879, 316]], 'd');
+      h += lab(868, 284, `${fx(r.Iac, 2)} A ${L('CC', 'DC')}`, `${awg(W.ac)} · −${fx(r.loss.ac, 1)} W`, 'end');
+    }
+    h += box(772, 318, L('Carga', 'Load'), [`${fx(r.served, 0)} W`, r.note === 'lvd' ? L('desconectada (LVD)', 'disconnected (LVD)') : `FP ${S.load.pf}`], 'var(--s2)', '⏻');
     h += '</svg>';
     $('sld').innerHTML = h;
   }
