@@ -109,7 +109,7 @@
     for (let k = 0; k <= steps; k++) {
       const h = k * dt, w = weatherAt(S, tmy, doy, h);
       const { cv, mt } = curveFor(S, w.Geff, w.Tc, { NI: 110, NV: 200 });
-      const dem = S.load.P * prof[Math.min(23, Math.floor(h))];
+      const dem = S.load.P * (prof.q ? prof.q[Math.min(95, Math.floor(h * 4 + 1e-9))] : prof[Math.min(23, Math.floor(h))]);
       const r = step(S, C, cv, mt, st, dem, dt, w.Ta);
       if (k < steps) { accum(E, r, w, dt); st = { soc: r.soc, Vprev: r.Vprev }; }
       out.t.push(h); out.ppv.push(r.Pctl); out.pmpp.push(r.Pmpp); out.load.push(r.served); out.dem.push(dem);

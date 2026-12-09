@@ -22,7 +22,7 @@
   // perfil por defecto: la carga del sistema durante las horas sin sol (18:00–06:00)
   function rowsFromSystem() {
     const S = A().S, prof = window.SYS.LOADPROF[S.load.prof], out = [];
-    for (let k = 0; k < 12 * 60 / B.dt; k++) { const min = 18 * 60 + k * B.dt, h = Math.floor(min / 60) % 24; out.push([fmtT(min), +(S.load.P * prof[h] / 1000).toFixed(3)]); }
+    for (let k = 0; k < 12 * 60 / B.dt; k++) { const min = 18 * 60 + k * B.dt, h = Math.floor(min / 60) % 24; out.push([fmtT(min), +(S.load.P * (prof.q && B.dt === 15 ? prof.q[Math.floor(min / 15) % 96] : prof[h]) / 1000).toFixed(3)]); }
     return out;
   }
   function bessCalc() {

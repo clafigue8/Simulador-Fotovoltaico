@@ -62,7 +62,30 @@
     ensure();
   }
   function rs(a, n, v) { a = a || []; a.length = Math.min(a.length, n); while (a.length < n) a.push(typeof v === 'function' ? v() : v); return a; }
+  /* ---------- Perfil de carga personalizado ----------
+     Lista de equipos (potencia, hora de inicio, duración). Se convierte en la demanda promedio
+     de cada cuarto de hora (simulación de un día) y de cada hora (simulación anual). */
+  const RIEGO_EJ = () => [
+    { n: L('Bomba de riego 2 HP con variador', '2 HP irrigation pump with VFD'), W: 1526, t: '11:00', d: 80 },
+    { n: L('Tomacorriente de servicio', 'Service outlet'), W: 200, t: '13:00', d: 60 },
+    { n: L('Iluminación LED de caseta', 'Shed LED lighting'), W: 30, t: '18:00', d: 120 }];
+  function syncLoad() {
+    if (S.load.prof !== 'custom') return;
+    if (!Array.isArray(S.load.items) || !S.load.items.length) S.load.items = [{ n: L('Equipo 1', 'Appliance 1'), W: S.load.P || 300, t: '18:00', d: 240 }];
+    const q = Array(96).fill(0);
+    S.load.items.forEach(it => {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(String(it.t || '')); if (!m) return;
+      const s0 = (+m[1] % 24) * 60 + Math.min(59, +m[2]), W = Math.max(0, +it.W || 0), d = Math.max(0, Math.min(1440, +it.d || 0));
+      const segs = [[s0, Math.min(s0 + d, 1440)]]; if (s0 + d > 1440) segs.push([0, s0 + d - 1440]);
+      segs.forEach(([a, b]) => { for (let k = Math.floor(a / 15); k < Math.min(96, Math.ceil(b / 15)); k++) { const ov = Math.min(b, k * 15 + 15) - Math.max(a, k * 15); if (ov > 0) q[k] += W * ov / 15; } });
+    });
+    const Pk = Math.max(...q), d0 = Pk || 1, prof = [];
+    for (let h = 0; h < 24; h++) prof.push((q[4 * h] + q[4 * h + 1] + q[4 * h + 2] + q[4 * h + 3]) / 4 / d0);
+    prof.q = q.map(x => x / d0);
+    SYS.LOADPROF.custom = prof; S.load.P = Math.round(Pk);
+  }
   function ensure() {
+    syncLoad();
     const N = S.mod.rows * S.mod.cols; S.mod.groups = Math.max(1, Math.min(S.mod.groups, N));
     S.G = rs(S.G, S.arr.Np, null); S.T = rs(S.T, S.arr.Np, null); S.bp = rs(S.bp, S.arr.Np, null);
     for (let s = 0; s < S.arr.Np; s++) {
@@ -687,8 +710,18 @@
           ${inv.id !== 'none' ? `<div style="margin-top:12px">${chartBox('cInv', 'h260', 'eficiencia-inversor')}</div>` : ''}
         </div>
         <div class="card"><h3>${L('Carga', 'Load')}</h3>
-          ${F(L('Potencia pico', 'Peak power'), 'load.P', 0, 10000, 10, 'W')}
-          ${Sel(L('Perfil diario', 'Daily profile'), 'load.prof', [['res', L('Residencial', 'Residential')], ['com', L('Comercial / escuela', 'Commercial / school')], ['flat', L('Constante', 'Constant')]])}
+          ${S.load.prof === 'custom' ? '' : F(L('Potencia pico', 'Peak power'), 'load.P', 0, 10000, 10, 'W')}
+          ${Sel(L('Perfil diario', 'Daily profile'), 'load.prof', [['res', L('Residencial', 'Residential')], ['com', L('Comercial / escuela', 'Commercial / school')], ['flat', L('Constante', 'Constant')], ['custom', L('Personalizado (por equipos)', 'Custom (by appliance)')]])}
+          ${S.load.prof === 'custom' ? `<p class="sub" style="margin:10px 0 6px">${L('Escribe cada equipo con su potencia, la hora en que se enciende y cuántos minutos funciona. El simulador calcula la demanda de cada cuarto de hora.', 'Enter each appliance with its power, the time it turns on and how many minutes it runs. The simulator computes the demand for every quarter hour.')}</p>
+          ${S.load.items.map((it, i) => `<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;background:var(--surface2)">
+            <div style="display:flex;gap:6px;align-items:center"><input class="inp" style="flex:1;min-width:0" data-li="${i}" data-k="n" value="${esc(it.n)}" aria-label="${L('Equipo', 'Appliance')}"><button class="btn sm" data-ldel="${i}" aria-label="${L('Quitar', 'Remove')}" title="${L('Quitar', 'Remove')}">✕</button></div>
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px">
+              <label style="font-size:12px;color:var(--muted)">${L('Potencia (W)', 'Power (W)')}<input class="inp" style="width:100%" type="number" min="0" max="10000" step="1" data-li="${i}" data-k="W" value="${it.W}"></label>
+              <label style="font-size:12px;color:var(--muted)">${L('Inicio (24 h)', 'Start (24 h)')}<input class="inp" style="width:100%" type="text" inputmode="numeric" pattern="[0-2]?[0-9]:[0-5][0-9]" placeholder="11:00" data-li="${i}" data-k="t" value="${esc(it.t)}"></label>
+              <label style="font-size:12px;color:var(--muted)">${L('Minutos', 'Minutes')}<input class="inp" style="width:100%" type="number" min="0" max="1440" step="5" data-li="${i}" data-k="d" value="${it.d}"></label>
+            </div></div>`).join('')}
+          <div class="btns" style="margin-top:8px"><button class="btn sm" id="ldAdd">+ ${L('Agregar equipo', 'Add appliance')}</button><button class="btn sm" id="ldRiego">💧 ${L('Ejemplo: riego por bombeo', 'Example: pumped irrigation')}</button></div>
+          <div class="kpis" style="margin-top:12px">${kpi(L('Potencia pico', 'Peak power'), fx(S.load.P, 0), 'W')}</div>` : ''}
           ${F(L('Factor de potencia', 'Power factor'), 'load.pf', 0.5, 1, 0.01)}
           <div class="kpis" style="margin-top:12px">${kpi(L('Consumo diario', 'Daily consumption'), fx(S.load.P * SYS.LOADPROF[S.load.prof].reduce((a, x) => a + x, 0) / 1000, 2), 'kWh')}</div>
           <div style="margin-top:12px">${chartBox('cLoad', 'h260', 'perfil-carga')}</div>
@@ -708,14 +741,23 @@
     $('invSel').onchange = e => { S.inv.id = e.target.value; DAY = YEAR = null; refresh(); pageConv(); };
     bindFields(P, () => { DAY = YEAR = null; refresh(); pageConv(); });
     bindExports(P);
+    const ldRedo = () => { DAY = YEAR = null; refresh(); pageConv(); };
+    P.querySelectorAll('[data-li]').forEach(el => el.addEventListener('change', () => {
+      const it = S.load.items[+el.dataset.li], k = el.dataset.k; if (!it) return;
+      if (k === 'n') it.n = el.value; else if (k === 't') { const m = /^\s*(\d{1,2})(?::(\d{1,2}))?\s*$/.exec(el.value); if (!m || +m[1] > 23 || +(m[2] || 0) > 59) { el.value = it.t; return; } it.t = String(+m[1]).padStart(2, '0') + ':' + String(+(m[2] || 0)).padStart(2, '0'); } else { const v = parseFloat(el.value); if (!isFinite(v)) return; it[k] = Math.min(+el.max, Math.max(+el.min, v)); }
+      ldRedo();
+    }));
+    P.querySelectorAll('[data-ldel]').forEach(b => b.onclick = () => { S.load.items.splice(+b.dataset.ldel, 1); if (!S.load.items.length) S.load.items.push({ n: L('Equipo 1', 'Appliance 1'), W: 0, t: '08:00', d: 60 }); ldRedo(); });
+    if ($('ldAdd')) $('ldAdd').onclick = () => { S.load.items.push({ n: L(`Equipo ${S.load.items.length + 1}`, `Appliance ${S.load.items.length + 1}`), W: 100, t: '08:00', d: 60 }); ldRedo(); };
+    if ($('ldRiego')) $('ldRiego').onclick = () => { S.load.items = RIEGO_EJ(); S.load.pf = 0.9; ldRedo(); };
     const warn = [];
     if (inv.id !== 'none' && Math.abs(inv.Vdc - bm.Vn) / inv.Vdc > 0.15) warn.push(['bad', L(`Voltaje incompatible: inversor de ${inv.Vdc} V CC con banco de ${fx(bm.Vn, 1)} V.`, `Incompatible voltage: ${inv.Vdc} V DC inverter with a ${fx(bm.Vn, 1)} V bank.`)]);
     if (inv.id !== 'none' && S.load.P > inv.P) warn.push(['bad', L('La carga pico supera la potencia nominal del inversor.', 'Peak load exceeds the inverter rated power.')]);
     if (inv.id !== 'none' && S.load.P < 0.1 * inv.P) warn.push(['warn', L('El inversor está sobredimensionado: trabajará con baja eficiencia la mayor parte del tiempo.', 'The inverter is oversized: it will run at low efficiency most of the time.')]);
     $('invWarn').innerHTML = warn.map(([c, w]) => `<div class="alert ${c}">${w}</div>`).join('');
     if ($('cInv')) { const xs = []; for (let i = 1; i <= 100; i++) xs.push(i); CHART.draw($('cInv'), { xs, series: [{ ys: xs.map(p => { const Po = p / 100 * inv.P; return Po / SYS.invInput(inv, Po) * 100; }), color: css('--s1'), label: L('Eficiencia', 'Efficiency') }], pts: [{ x: S.load.P / inv.P * 100, y: S.load.P / PinvIn * 100, color: css('--accent'), label: L('carga pico', 'peak load') }], xl: L('Carga (% de la nominal)', 'Load (% of rated)'), yl: '%', ymaxL: 100, yminL: 50, xmax: 100, xstep: 20 }); }
-    const prof = SYS.LOADPROF[S.load.prof], hx = []; for (let h = 0; h < 24; h++) hx.push(h + 0.5);
-    CHART.draw($('cLoad'), { xs: hx, xmin: 0, xmax: 24, xstep: 6, series: [{ type: 'bar', ys: prof.map(x => x * S.load.P), color: css('--s2'), bw: 0.8, label: L('Demanda', 'Demand') }], xl: L('Hora', 'Hour'), yl: 'W', ymaxL: S.load.P * 1.1 || 1 });
+    const prof = SYS.LOADPROF[S.load.prof], pq = prof.q || prof, nq = pq.length / 24, hx = []; for (let k = 0; k < pq.length; k++) hx.push((k + 0.5) / nq);
+    CHART.draw($('cLoad'), { xs: hx, xmin: 0, xmax: 24, xstep: 6, series: [{ type: 'bar', ys: pq.map(x => x * S.load.P), color: css('--s2'), bw: 0.85, label: L('Demanda', 'Demand') }], xl: L('Hora', 'Hour'), yl: 'W', ymaxL: S.load.P * 1.1 || 1 });
     // pérdidas en la línea vs distancia para 120 y 240 V
     const xs = []; for (let d = 0; d <= 500; d += 10) xs.push(d);
     const wl = S.wires.ac, Pld = Math.max(S.load.P, 1);
