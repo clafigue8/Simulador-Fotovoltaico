@@ -246,48 +246,68 @@
   function drawSLD(c, d) {
     if (d.hybrid) return drawSLDHybrid(c, d);
     const esc = A().esc, m = c.m, inv = c.inv, short = s => s.replace(/Co\., Ltd\.|Inc\.|Green Energy Technology|Solar /g, '').trim();
-    const W = 1320, H = 380, y = 150;
-    let h = `<svg viewBox="-60 0 ${W + 60} ${H}" width="${W + 60}" style="min-width:1140px;width:100%;height:auto;font-family:var(--sans)" role="img" aria-label="${L('Diagrama unifilar', 'Single-line diagram')}">`;
-    const T = (x, yy, t, o = {}) => `<text x="${x}" y="${yy}" text-anchor="${o.a || 'middle'}" font-size="${o.s || 12.5}" font-weight="${o.w || 500}" fill="${o.c || 'var(--ink)'}">${t}</text>`;
-    const line = (x1, x2, col = 'var(--ink2)', dash = '') => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${col}" stroke-width="2.2" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`;
-    // arreglo FV
-    h += `<g>${[0, 1, 2].map(i => `<rect x="${20 + i * 10}" y="${y - 40 + i * 10}" width="70" height="50" rx="3" fill="var(--surface)" stroke="var(--s4)" stroke-width="2"/><line x1="${20 + i * 10}" y1="${y - 40 + i * 10}" x2="${90 + i * 10}" y2="${y + 10 + i * 10}" stroke="var(--s4)"/>`).join('')}</g>`;
-    h += T(65, y - 62, L('Arreglo FV', 'PV array'), { w: 700, s: 14 }) + (() => { const parts = short(m.name).split(' · '), l1 = `${c.n} × ${esc(parts[0])}`, l2 = esc(parts.slice(1).join(' · ')); return T(65, y + 82, l1, { s: 11, w: 600 }) + (l2 ? T(65, y + 96, l2, { s: 10.5, c: 'var(--muted)' }) : ''); })() + T(65, y + 112, `${fx(c.kWp, 2)} kWp`, { s: 11.5, c: 'var(--muted)' });
-    h += T(65, y + 128, d.micro ? L('1 microinversor por panel', '1 microinverter per panel') : `${c.nInv > 1 ? c.nInv + ' × ' : ''}${d.s.ns} × ${d.s.s} ${L('en serie', 'in series')}`, { s: 11.5, c: 'var(--muted)' });
-    let x = 125;
-    const cab = (x1, x2, t1, t2, col) => line(x1, x2, col) + T((x1 + x2) / 2, y - 10, t1, { s: 11, c: 'var(--muted)' }) + (t2 ? T((x1 + x2) / 2, y + 22, t2, { s: 11, c: 'var(--muted)' }) : '');
-    const boxEl = (x0, w, title, lines, col) => `<rect x="${x0}" y="${y - 45}" width="${w}" height="90" rx="8" fill="var(--surface2)" stroke="${col}" stroke-width="2"/>` + T(x0 + w / 2, y - 22, title, { w: 700, s: 13 }) + lines.map((t, i) => T(x0 + w / 2, y + i * 16, t, { s: 11.5, c: 'var(--muted)' })).join('');
+    const DC = 'var(--bad)', AC = 'var(--s1)', GN = 'var(--ok)';
+    const T = (x, y, t, o = {}) => `<text x="${x}" y="${y}" text-anchor="${o.a || 'middle'}" font-size="${o.s || 13}" font-weight="${o.w || 400}" fill="${o.c || 'var(--ink2)'}">${t}</text>`;
+    const ln = (x1, y1, x2, y2, col, w = 2.4, dash = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linecap="round"/>`;
+    const box = (x, y, w, h, col, title, lines, icon) => `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="var(--surface2)" stroke="${col}" stroke-width="2"/><rect x="${x}" y="${y}" width="7" height="${h}" rx="3" fill="${col}"/>` +
+      T(x + w / 2 + 3, y + 24, `${icon ? icon + ' ' : ''}${title}`, { s: 15, w: 700, c: 'var(--ink)' }) + lines.map((t, k) => T(x + w / 2 + 3, y + 46 + k * 18, t, { s: 12.5, c: 'var(--muted)' })).join('') + '</g>';
+    const gnd = (x, y) => `<g>${ln(x, y, x, y + 10, GN, 2)}${ln(x - 10, y + 10, x + 10, y + 10, GN, 2)}${ln(x - 6, y + 15, x + 6, y + 15, GN, 2)}${ln(x - 2.5, y + 20, x + 2.5, y + 20, GN, 2)}</g>`;
+    const brkS = (x, y, o, col) => o === 'h' ? `<rect x="${x - 15}" y="${y - 9}" width="30" height="18" rx="2" fill="var(--surface)" stroke="${col}" stroke-width="2"/>${ln(x - 9, y + 6, x + 9, y - 6, col, 2)}` : `<rect x="${x - 9}" y="${y - 15}" width="18" height="30" rx="2" fill="var(--surface)" stroke="${col}" stroke-width="2"/>${ln(x - 6, y + 9, x + 6, y - 9, col, 2)}`;
+    const arrow = (x, y, dir, col) => { const p = { r: [[x, y], [x - 9, y - 5], [x - 9, y + 5]], l: [[x, y], [x + 9, y - 5], [x + 9, y + 5]], d: [[x, y], [x - 5, y - 9], [x + 5, y - 9]] }[dir]; return `<polygon points="${p.map(q => q.join(',')).join(' ')}" fill="${col}"/>`; };
+    const sub = t => `<tspan font-size="9">${t}</tspan>`;
+    let h = `<svg viewBox="0 0 1200 680" style="width:100%;height:auto;display:block;max-width:1200px;margin:0 auto" role="img" aria-label="${L('Diagrama unifilar del sistema conectado a la red con protecciones y puesta a tierra', 'Single-line diagram of the grid-tied system with protections and grounding')}" font-family="Inter, system-ui, sans-serif">`;
+    // leyenda
+    h += (d.micro ? '' : ln(24, 22, 56, 22, DC, 3) + T(62, 26, L('Corriente continua (CC)', 'Direct current (DC)'), { a: 'start', s: 12 })) + ln(d.micro ? 24 : 250, 22, d.micro ? 56 : 282, 22, AC, 3) + T(d.micro ? 62 : 288, 26, L('Corriente alterna (CA)', 'Alternating current (AC)'), { a: 'start', s: 12 }) + ln(d.micro ? 250 : 470, 22, d.micro ? 282 : 502, 22, GN, 3, '6 4') + T(d.micro ? 288 : 508, 26, L('Puesta a tierra', 'Grounding'), { a: 'start', s: 12 });
+    // 1) Arreglo FV
+    const ax = 20, ay = 50, aw = 290, ah = 170, y1 = 135;
+    h += `<rect x="${ax}" y="${ay}" width="${aw}" height="${ah}" rx="10" fill="var(--surface2)" stroke="var(--s4)" stroke-width="2"/><rect x="${ax}" y="${ay}" width="7" height="${ah}" rx="3" fill="var(--s4)"/>`;
+    const parts = short(m.name).split(' · ');
+    h += T(ax + aw / 2 + 3, ay + 24, `☀ ${L('Arreglo FV', 'PV array')} · ${fx(c.kWp, 2)} kWp`, { s: 15, w: 700, c: 'var(--ink)' }) + T(ax + aw / 2 + 3, ay + 44, `${c.n} × ${esc(parts[0])}`, { s: 12.5, c: 'var(--muted)' });
+    const nShow = Math.min(c.n, 12), cols = Math.min(nShow, 6), rows = Math.ceil(nShow / cols), pw = Math.min(30, 220 / cols - 6), ph = 22, gx = ax + aw / 2 + 3 - (cols * (pw + 6)) / 2;
+    for (let i = 0; i < nShow; i++) { const px = gx + (i % cols) * (pw + 6), py = ay + 58 + Math.floor(i / cols) * (ph + 8); h += `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="var(--s1)" opacity=".75" rx="1.5"/>` + (d.micro ? `<rect x="${px + pw - 11}" y="${py + ph - 7}" width="12" height="9" rx="1.5" fill="var(--s5)"/><text x="${px + pw - 5}" y="${py + ph}" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">µ</text>` : ''); }
+    h += T(ax + aw / 2 + 3, ay + ah - 14, d.micro ? L('1 microinversor por panel', '1 microinverter per panel') : `${c.nInv > 1 ? c.nInv + ' × ' : ''}${d.s.ns} ${L('fila(s)', 'string(s)')} × ${d.s.s} ${L('en serie', 'in series')} · V${sub('oc')} ${L('frío', 'cold')} ${fx(d.VocMax, 0)} V`, { s: 12, c: 'var(--muted)' });
+    h += gnd(ax + 30, ay + ah) + T(ax + 46, ay + ah + 20, L('marcos', 'frames'), { a: 'start', s: 11, c: GN });
+    // 2) Conversión
+    const ix = 700, iw = 260, iy = 70, ih = 130, ixm = ix + iw / 2;
     if (!d.micro) {
-      h += cab(x, 200, L('CC +/−', 'DC +/−'), `${d.dcAwg} AWG PV`, 'var(--s2)');
-      h += boxEl(200, 150, L('Caja de CC', 'DC box'), [d.fuse ? `gPV ${d.fuse} A` : L('sin fusibles', 'no fuses'), `DPS CC ${d.SPDdc} V`, `${L('Seccionador', 'Isolator')} ${d.dcIso.I} A`], 'var(--s2)');
-      h += cab(350, 420, L('CC', 'DC'), `${fx(d.VocMax, 0)} V máx.`, 'var(--s2)');
+      const bx = 420, bw = 180;
+      h += ln(ax + aw, y1, bx, y1, DC, 2.6) + T((ax + aw + bx) / 2, y1 - 12, L('CC +/−', 'DC +/−'), { s: 12.5, w: 700 }) + T((ax + aw + bx) / 2, y1 + 24, `${d.dcAwg} AWG PV`, { s: 11.5, c: 'var(--muted)' });
+      h += box(bx, 75, bw, 120, DC, L('Caja de CC', 'DC box'), [d.fuse ? `gPV ${d.fuse} A / ${L('fila', 'string')}` : L('sin fusibles (< 3 filas)', 'no fuses (< 3 strings)'), `${L('DPS CC', 'DC SPD')} ${d.SPDdc} V`, `${L('Seccionador', 'Isolator')} ${d.dcIso.I} A`], '▣') + gnd(bx + bw - 22, 195);
+      h += ln(bx + bw, y1, ix, y1, DC, 2.6) + arrow(ix, y1, 'r', DC) + T((bx + bw + ix) / 2, y1 - 12, `${fx(d.VocMax, 0)} V ${L('máx.', 'max')}`, { s: 11.5, c: 'var(--muted)' });
+      h += box(ix, iy, iw, ih, 'var(--s5)', L('Inversor', 'Inverter'), [`${c.nInv} × ${esc(inv.name.split(' (')[0])}`, `${fx(c.kWac, 2)} kW · ${inv.Vac} V${d.ph3 ? ' 3φ' : ''}`, L('MPPT · anti‑isla', 'MPPT · anti‑islanding')], '∿') + gnd(ix + iw - 22, iy + ih);
     } else {
-      // un microinversor debajo de cada panel
-      h += [0, 1, 2].map(i => `<rect x="${78 + i * 10}" y="${y - 2 + i * 10}" width="22" height="14" rx="2" fill="var(--s5)" opacity=".85"/><text x="${89 + i * 10}" y="${y + 8 + i * 10}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">µ</text>`).join('');
-      h += cab(x, 420, L('CA (cable troncal 12 AWG)', 'AC (12 AWG trunk cable)'), `${d.branch.n} × ${L('circuito', 'circuit')} 20 A`, 'var(--s1)');
+      h += ln(ax + aw, y1, ix, y1, AC, 2.6) + arrow(ix, y1, 'r', AC) + T((ax + aw + ix) / 2, y1 - 12, L('Cable troncal CA 12 AWG', 'AC trunk cable 12 AWG'), { s: 12.5, w: 700 }) + T((ax + aw + ix) / 2, y1 + 24, `${d.branch.n} × ${L('circuito', 'circuit')} 20 A · ${L('máx.', 'max')} ${d.branch.per} ${L('paneles c/u', 'panels each')}`, { s: 11.5, c: 'var(--muted)' });
+      h += box(ix, iy, iw, ih, 'var(--s5)', L('Microinversores', 'Microinverters'), [`${c.nInv} × ${esc(inv.name.split(' (')[0])}`, `${fx(c.kWac, 2)} kW · ${inv.Vac} V`, L('anti‑isla · apagado rápido', 'anti‑islanding · rapid shutdown')], 'µ') + gnd(ix + iw - 22, iy + ih);
     }
-    h += d.micro
-      ? boxEl(420, 180, L('Microinversores', 'Microinverters'), [`${c.nInv} × ${esc(inv.name.split(' (')[0])}`, `${L('1 por panel', '1 per panel')} · ${fx(c.kWac, 2)} kW · ${inv.Vac} V`, L('anti‑isla · apagado rápido', 'anti‑islanding · rapid shutdown')], 'var(--s5)')
-      : boxEl(420, 180, L('Inversor', 'Inverter'), [`${c.nInv} × ${esc(inv.name.split(' (')[0])}`, `${fx(c.kWac, 2)} kW · ${inv.Vac} V${d.ph3 ? ' 3φ' : ''}`, L('anti‑isla · MPPT', 'anti‑islanding · MPPT')], 'var(--s5)');
-    // símbolo de inversor
-    h += `<g transform="translate(588,${y - 40})"><rect width="0" height="0"/></g>`;
-    h += cab(600, 680, L('CA', 'AC'), `${d.acAwg} AWG`, 'var(--s1)');
-    h += boxEl(680, 150, L('Protección CA', 'AC protection'), [`${L('Interruptor', 'Breaker')} ${d.ocpd} A ${d.ph3 ? '3P' : '2P'}`, L('Seccionador visible', 'Visible disconnect'), L('desconexión FV (690.13)', 'PV disconnect (690.13)')], 'var(--s1)');
-    { const r = riseCheck(d, inv), g = r ? r.pick.g : d.mainAwg; h += cab(830, 900, L('CA', 'AC'), `${g} AWG`, 'var(--s1)'); }
-    h += boxEl(900, 150, L('Tablero principal', 'Main panelboard'), [`${L('Interruptor FV', 'PV breaker')} ${d.mainOcpd} A ${d.ph3 ? '3P' : '2P'}`, `DPS ${d.SPDac.ln} V F‑N · T1/T2`, L('Barras de neutro y tierra', 'Neutral and ground bars')], 'var(--s3)');
-    h += cab(1050, 1110, '', '', 'var(--s1)');
-    // medidor
-    h += `<circle cx="1135" cy="${y}" r="25" fill="var(--surface2)" stroke="var(--ink2)" stroke-width="2"/>` + T(1135, y + 5, 'kWh', { w: 700, s: 12 }) + T(1135, y - 36, L('Medidor', 'Meter'), { w: 700, s: 13 }) + T(1135, y + 44, L('bidireccional', 'bidirectional'), { s: 11.5, c: 'var(--muted)' }) + T(1135, y + 60, 'RLGIE Art. 50', { s: 11, c: 'var(--muted)' });
-    h += line(1160, 1215, 'var(--s1)');
-    // transformador
-    h += `<circle cx="1235" cy="${y - 10}" r="18" fill="none" stroke="var(--ink2)" stroke-width="2"/><circle cx="1235" cy="${y + 12}" r="18" fill="none" stroke="var(--ink2)" stroke-width="2"/>` + T(1235, y - 42, L('Red ENEE', 'ENEE grid'), { w: 700, s: 13 }) + T(1235, y + 50, d.ph3 ? '480 V 3φ' : '120/240 V', { s: 11.5, c: 'var(--muted)' }) + T(1235, y + 66, '13,8 kV', { s: 11.5, c: 'var(--muted)' });
-    h += `<line x1="1235" y1="${y - 28}" x2="1235" y2="${y - 34}" stroke="var(--ink2)" stroke-width="2"/>`;
-    // tierra
-    h += `<line x1="65" y1="${y + 140}" x2="975" y2="${y + 140}" stroke="var(--s3)" stroke-width="1.6" stroke-dasharray="6 4"/>` + [65, 275, 510, 755, 975].map(xx => `<line x1="${xx}" y1="${y + (xx === 65 ? 134 : 45)}" x2="${xx}" y2="${y + 140}" stroke="var(--s3)" stroke-width="1.4" stroke-dasharray="4 3"/>`).join('');
-    const rod = xx => `<g transform="translate(${xx},${y + 140})"><line x1="0" y1="0" x2="0" y2="22" stroke="var(--s3)" stroke-width="2"/><line x1="-14" y1="22" x2="14" y2="22" stroke="var(--s3)" stroke-width="2"/><line x1="-9" y1="28" x2="9" y2="28" stroke="var(--s3)" stroke-width="2"/><line x1="-4" y1="34" x2="4" y2="34" stroke="var(--s3)" stroke-width="2"/></g>`;
-    h += `<line x1="975" y1="${y + 140}" x2="1045" y2="${y + 140}" stroke="var(--s3)" stroke-width="2.4"/>` + rod(1010) + rod(1045) + T(1028, y + 187, `GEC ${d.gec} AWG · 2 × 5/8" × 8'`, { s: 10.5, c: 'var(--s3)', w: 600 }) + T(1028, y + 201, L('≥ 1,8 m · unidas a la tierra de la acometida', '≥ 6 ft · bonded to service ground'), { s: 10, c: 'var(--s3)' });
-    h += T(520, y + 160, L(`Tierra de equipos (EGC): ${d.egcAc} AWG en el circuito de ${d.ocpd} A · ${d.egcMain} AWG en el de ${d.mainOcpd} A · unión de marcos y estructura`, `Equipment grounding (EGC): ${d.egcAc} AWG on the ${d.ocpd} A circuit · ${d.egcMain} AWG on the ${d.mainOcpd} A one · frame and racking bonding`), { s: 11.5, c: 'var(--s3)' });
-    h += `<g transform="translate(150,${y + 192})"><line x1="0" y1="0" x2="34" y2="0" stroke="var(--s3)" stroke-width="1.6" stroke-dasharray="6 4"/>` + T(42, 4, L('Tierra de equipos (EGC): une las partes metálicas', 'Equipment grounding (EGC): bonds metal parts'), { a: 'start', s: 11, c: 'var(--muted)' }) + `<line x1="360" y1="0" x2="394" y2="0" stroke="var(--s3)" stroke-width="2.4"/>` + T(402, 4, L('Conductor del electrodo (GEC): tablero → varillas', 'Grounding electrode conductor (GEC): panel → rods'), { a: 'start', s: 11, c: 'var(--muted)' }) + '</g>';
+    // 3) Inversor → protección CA → tablero principal
+    const ty = 360, tw = 260, th = 120, tx = ix;
+    h += ln(ixm, iy + ih, ixm, ty, AC, 2.6) + arrow(ixm, ty, 'd', AC) + brkS(ixm, 280, 'v', AC);
+    h += T(ixm - 18, 266, `${L('Protección CA', 'AC protection')} · ${d.ocpd} A ${d.ph3 ? '3P' : '2P'}`, { a: 'end', s: 12.5, w: 700 }) + T(ixm - 18, 284, L('+ seccionador visible (NEC 690.13)', '+ visible disconnect (NEC 690.13)'), { a: 'end', s: 11.5, c: 'var(--muted)' }) + T(ixm - 18, 302, `${d.acAwg} AWG · EGC ${d.egcAc} AWG`, { a: 'end', s: 11.5, c: 'var(--muted)' });
+    h += box(tx, ty, tw, th, 'var(--s3)', L('Tablero principal', 'Main panelboard'), [`${L('Interruptor FV', 'PV breaker')} ${d.mainOcpd} A ${d.ph3 ? '3P' : '2P'}`, `DPS ${d.SPDac.ln} V F‑N · T1/T2`, L('barras de neutro y tierra', 'neutral and ground bars')], '▦');
+    // 4) Cargas de la casa (izquierda)
+    const cy = ty + th / 2;
+    h += ln(tx, cy, 560, cy, AC, 2.6) + arrow(560, cy, 'l', AC) + box(360, cy - 50, 200, 100, 'var(--s2)', L('Cargas', 'Loads'), [L('consumo del inmueble', 'building consumption'), L('primero usa la energía FV', 'uses PV energy first')], '⏻');
+    // 5) Tablero → medidor → red
+    const mx = 1035, gx2 = 1135;
+    { const r = riseCheck(d, inv), g = r ? r.pick.g : d.mainAwg; h += ln(tx + tw, cy, mx - 26, cy, AC, 2.6) + T((tx + tw + mx - 26) / 2, cy - 12, `${g} AWG`, { s: 11.5, c: 'var(--muted)' }); }
+    h += `<circle cx="${mx}" cy="${cy}" r="26" fill="var(--surface2)" stroke="var(--ink2)" stroke-width="2"/>` + T(mx, cy + 5, 'kWh', { w: 700, s: 13, c: 'var(--ink)' }) + T(mx, cy - 38, L('Medidor', 'Meter'), { w: 700, s: 13, c: 'var(--ink)' }) + T(mx, cy + 46, L('bidireccional', 'bidirectional'), { s: 11.5, c: 'var(--muted)' });
+    h += ln(mx + 26, cy, gx2 - 18, cy, AC, 2.6) + `<circle cx="${gx2}" cy="${cy - 11}" r="18" fill="none" stroke="var(--ink2)" stroke-width="2"/><circle cx="${gx2}" cy="${cy + 11}" r="18" fill="none" stroke="var(--ink2)" stroke-width="2"/>`;
+    h += T(gx2, cy - 40, L('Red ENEE', 'ENEE grid'), { w: 700, s: 13, c: 'var(--ink)' }) + T(gx2, cy + 48, d.ph3 ? '480 V 3φ' : '120/240 V', { s: 11.5, c: 'var(--muted)' }) + T(gx2, cy + 64, '13.8 kV', { s: 11.5, c: 'var(--muted)' });
+    h += T(mx + 50, cy + 92, 'RLGIE · ' + L('medición neta', 'net metering'), { s: 11, c: 'var(--muted)' });
+    // 6) Puesta a tierra
+    const yb = 560;
+    h += ln(24, yb, 330, yb, GN, 5) + T(24, yb - 10, L('Barra de tierra', 'Ground bar'), { a: 'start', s: 12.5, w: 700, c: GN }) + gnd(150, yb) + gnd(190, yb);
+    h += ln(tx + 30, ty + th, tx + 30, yb - 30, GN, 1.8, '6 4') + ln(tx + 30, yb - 30, 330, yb - 30, GN, 1.8, '6 4') + ln(330, yb - 30, 330, yb, GN, 1.8, '6 4');
+    h += T(24, yb + 44, `GEC ${d.gec} AWG · 2 ${L('varillas', 'rods')} 5/8" × 8 ft · ≥ 1.8 m · ${L('unidas a la tierra de la acometida', 'bonded to the service ground')}`, { a: 'start', s: 12, c: 'var(--muted)' });
+    h += T(24, yb + 62, L(`EGC: ${d.egcAc} AWG (${d.ocpd} A) · ${d.egcMain} AWG (${d.mainOcpd} A) · une marcos, estructura y gabinetes`, `EGC: ${d.egcAc} AWG (${d.ocpd} A) · ${d.egcMain} AWG (${d.mainOcpd} A) · bonds frames, racking and enclosures`), { a: 'start', s: 12, c: 'var(--muted)' });
+    h += T(24, yb + 80, L('Protecciones: NEC 690.8, 690.9, 705.12 · DPS: 690.35 / 242', 'Protections: NEC 690.8, 690.9, 705.12 · SPD: 690.35 / 242'), { a: 'start', s: 12, c: 'var(--muted)' });
+    // cuadro de título
+    h += `<rect x="760" y="536" width="420" height="124" fill="var(--surface)" stroke="var(--line)" stroke-width="1.5"/>${ln(760, 564, 1180, 564, 'var(--line)', 1.2)}`;
+    h += T(772, 555, L('DIAGRAMA UNIFILAR · SISTEMA FV CONECTADO A LA RED', 'SINGLE-LINE DIAGRAM · GRID-TIED PV SYSTEM'), { a: 'start', s: 12.5, w: 700, c: 'var(--ink)' });
+    h += T(772, 586, `${c.n} × ${esc(parts[0])}`, { a: 'start', s: 12 });
+    h += T(772, 606, `${fx(c.kWp, 2)} kWp · ${fx(c.kWac, 2)} kW CA · ${d.micro ? L('microinversores', 'microinverters') : L('inversor de cadena', 'string inverter')}`, { a: 'start', s: 12 });
+    h += T(772, 626, L('Sin escala · valores de diseño', 'Not to scale · design values'), { a: 'start', s: 12, c: 'var(--muted)' });
+    h += T(772, 646, 'simuladorfotovoltaico.online', { a: 'start', s: 11.5, c: 'var(--muted)' });
     h += '</svg>';
     $('sld2').innerHTML = h;
   }
@@ -299,7 +319,7 @@
     const T = (x, yy, t, o = {}) => `<text x="${x}" y="${yy}" text-anchor="${o.a || 'middle'}" font-size="${o.s || 12.5}" font-weight="${o.w || 500}" fill="${o.c || 'var(--ink)'}">${t}</text>`;
     const box = (x0, y0, w, h, title, lines, col) => `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="8" fill="var(--surface2)" stroke="${col}" stroke-width="2"/>` + T(x0 + w / 2, y0 + 22, title, { w: 700, s: 13 }) + lines.map((t, i) => T(x0 + w / 2, y0 + 44 + i * 16, t, { s: 11.5, c: 'var(--muted)' })).join('');
     const ln = (x1, y1, x2, y2, col, dash) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="2.2"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
-    let h = `<svg viewBox="-60 0 ${W + 60} ${H}" width="${W + 60}" style="min-width:1140px;width:100%;height:auto;font-family:var(--sans)" role="img" aria-label="${L('Diagrama unifilar del sistema híbrido', 'Hybrid system single-line diagram')}">`;
+    let h = `<svg viewBox="-60 0 ${W + 60} ${H}" style="width:100%;height:auto;display:block;font-family:var(--sans)" role="img" aria-label="${L('Diagrama unifilar del sistema híbrido', 'Hybrid system single-line diagram')}">`;
     // arreglo FV
     h += `<g>${[0, 1, 2].map(i => `<rect x="${20 + i * 10}" y="${y - 40 + i * 10}" width="70" height="50" rx="3" fill="var(--surface)" stroke="var(--s4)" stroke-width="2"/><line x1="${20 + i * 10}" y1="${y - 40 + i * 10}" x2="${90 + i * 10}" y2="${y + 10 + i * 10}" stroke="var(--s4)"/>`).join('')}</g>`;
     h += T(65, y - 62, L('Arreglo FV', 'PV array'), { w: 700, s: 14 }) + T(65, y + 82, `${c.n} × ${esc(short(c.m.name).split(' · ')[0])}`, { s: 11, w: 600 }) + T(65, y + 98, `${fx(c.kWp, 2)} kWp`, { s: 11.5, c: 'var(--muted)' });
