@@ -35,6 +35,7 @@
     ctl: { mode: 'mppt', eta: 0.97, socMax: 0.98, lvdAuto: true, lvd: 0.2 },
     inv: { id: 'inv2k24', alwaysOn: true },
     load: { P: 300, prof: 'res', pf: 0.95 },
+    pump: PUMP_DEF(),
     wires: { pv: { len: 15, awg: '6', mat: 'cu' }, bat: { len: 2, awg: '4', mat: 'cu' }, ac: { len: 30, awg: '12', mat: 'cu' } },
     site: { city: 'tgu', src: 'tmy', lat: 14.0723, lon: -87.1921, tz: -6, alt: 990, date: today, tilt: 15, az: 180, albedo: 0.2, kt: 0.75, Tmin: 17, Tmax: 28, ws: 1.5, tmodel: 'faiman' },
     loss: { soil: 2, mism: 1, iam: true, degr: 0.5, year: 1 },
@@ -62,6 +63,111 @@
     ensure();
   }
   function rs(a, n, v) { a = a || []; a.length = Math.min(a.length, n); while (a.length < n) a.push(typeof v === 'function' ? v() : v); return a; }
+  /* ---------- Herramienta de bombeo para riego (PUMP) ---------- */
+  function PUMP_DEF() {
+    return { open: false, area: 4200, kc: 1.0, kmalla: 0.8, effR: 0.9, et0Mode: 'crit', month: 3, et0Man: 4.6, dT: 0,
+      qMode: 'emis', cinta: 1200, esp: 0.2, qg: 1.0, Qmed: 6, start: '10:00',
+      dz: 5, L: 130, D: 50, C: 150, kmen: 10, hFil: 3, hVen: 8, hDis: 3, pres: 10, etaB: 0.6, etaM: 0.86, etaV: 0.96,
+      ft: { area: 20, drop: 10, min: 15, mL: 83, s: 300, n: 6000, bar: 1.0 } };
+  }
+  const MES = () => LANG === 'en' ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  function pumpCalc() {
+    const t = useTmy(), months = PUMP.et0Monthly(S.site.lat, t, S.site.Tmin, S.site.Tmax, S.pump.dT);
+    return { months, r: PUMP.design(S.pump, months), tmy: !!t };
+  }
+  const tag = (k) => ({ med: ['ok', L('🟢 medido', '🟢 measured')], calc: ['info', L('🔵 calculado', '🔵 calculated')], sup: ['warn', L('🟡 supuesto', '🟡 assumed')] })[k];
+  const tagH = k => { const [c, t] = tag(k); return `<span class="ptag ${c}">${t}</span>`; };
+  function pumpCard() {
+    const p = S.pump, { months, r, tmy } = pumpCalc(), f = p.ft, mes = MES();
+    const qC = PUMP.ft.cisterna(f.area, f.drop, f.min), qV = PUMP.ft.vaso(f.mL, f.s, f.n), qG = PUMP.ft.gotero(f.mL, f.s), hM = PUMP.ft.barToM(f.bar);
+    const et0Src = p.et0Mode === 'man' ? 'sup' : 'calc';
+    return `<details class="card" id="pumpCard" style="margin-top:24px" ${p.open ? 'open' : ''}><summary style="cursor:pointer;list-style:revert"><h3 style="display:inline">💧 ${L('Herramienta de bombeo para riego', 'Irrigation pumping tool')}</h3></summary>
+      <p class="sub">${L('Calcula el agua que necesita el cultivo, el caudal, la altura total y la potencia eléctrica de la bomba, y la pasa al perfil de carga. Cada dato indica si es medido, calculado o supuesto.', 'Computes the crop water need, flow, total head and electric power of the pump, and sends it to the load profile. Each value shows whether it is measured, calculated or assumed.')}</p>
+      <div class="grid g-3" style="margin-top:12px">
+        <div><h4>1 · ${L('Agua del cultivo', 'Crop water')}</h4>
+          ${F(L('Área regada', 'Irrigated area'), 'pump.area', 10, 200000, 10, 'm²')}
+          ${Sel(L('Evapotranspiración (ET0)', 'Evapotranspiration (ET0)'), 'pump.et0Mode', [['crit', L('Mes crítico (Hargreaves, clima del sitio)', 'Critical month (Hargreaves, site climate)')], ['month', L('Mes elegido (Hargreaves)', 'Chosen month (Hargreaves)')], ['man', L('Valor manual', 'Manual value')]])}
+          ${p.et0Mode === 'month' ? Sel(L('Mes', 'Month'), 'pump.month', mes.map((m, i) => [i, m])) : ''}
+          ${p.et0Mode === 'man' ? F('ET0', 'pump.et0Man', 0.5, 12, 0.1, L('mm/día', 'mm/day')) : F(L('Corrección de temperatura', 'Temperature correction'), 'pump.dT', -10, 10, 0.1, '°C', L('Si el sitio es más frío o caliente que los datos del clima', 'If the site is colder or warmer than the climate data'))}
+          ${F(L('Coeficiente del cultivo Kc', 'Crop coefficient Kc'), 'pump.kc', 0.2, 1.4, 0.05, '', L('FAO-56: hortalizas en pleno desarrollo ≈ 1.0', 'FAO-56: vegetables at mid-season ≈ 1.0'))}
+          ${F(L('Factor de cobertura (malla o invernadero)', 'Cover factor (shade net or greenhouse)'), 'pump.kmalla', 0.3, 1, 0.05, '', L('1 = a cielo abierto', '1 = open field'))}
+          ${F(L('Eficiencia del riego', 'Irrigation efficiency'), 'pump.effR', 0.5, 1, 0.01, '', L('Goteo ≈ 0.90', 'Drip ≈ 0.90'))}
+          <h4 style="margin-top:14px">2 · ${L('Caudal', 'Flow')} ${tagH(p.qMode === 'med' ? 'med' : 'sup')}</h4>
+          ${Sel(L('¿Cómo se obtiene?', 'How is it obtained?'), 'pump.qMode', [['emis', L('Por emisores (supuesto)', 'From emitters (assumed)')], ['med', L('Medido en campo', 'Measured in the field')]])}
+          ${p.qMode === 'emis' ? F(L('Cinta de goteo por sector', 'Drip tape per sector'), 'pump.cinta', 1, 100000, 1, 'm') + F(L('Espaciado entre goteros', 'Emitter spacing'), 'pump.esp', 0.05, 2, 0.05, 'm') + F(L('Caudal del gotero', 'Emitter flow'), 'pump.qg', 0.2, 20, 0.1, 'L/h') : F(L('Caudal medido', 'Measured flow'), 'pump.Qmed', 0.1, 500, 0.1, 'm³/h', L('Use las pruebas de campo de abajo', 'Use the field tests below'))}
+          <div class="field"><label for="f-pump-start">${L('Hora de inicio del riego (24 h)', 'Irrigation start time (24 h)')}<small>${L('Regar en horas de sol usa la energía directa de los paneles', 'Irrigating in sunny hours uses the panels’ energy directly')}</small></label><input id="f-pump-start" class="inp" type="text" inputmode="numeric" value="${esc(p.start)}" placeholder="10:00"></div>
+        </div>
+        <div><h4>3 · ${L('Altura dinámica total', 'Total dynamic head')}</h4>
+          ${F(L('Desnivel (cisterna → punto más alto)', 'Elevation (tank → highest point)'), 'pump.dz', -20, 300, 0.5, 'm')}
+          ${F(L('Longitud de la tubería principal', 'Main pipe length'), 'pump.L', 1, 5000, 1, 'm')}
+          ${F(L('Diámetro interior', 'Inner diameter'), 'pump.D', 10, 300, 0.1, 'mm')}
+          ${F(L('Coeficiente C de Hazen-Williams', 'Hazen-Williams C'), 'pump.C', 80, 150, 5, '', L('PVC 150 · polietileno 140 · hierro galvanizado 120', 'PVC 150 · polyethylene 140 · galvanized iron 120'))}
+          ${F(L('Pérdidas locales (codos, válvulas)', 'Minor losses (elbows, valves)'), 'pump.kmen', 0, 50, 1, L('% de la fricción', '% of friction'))}
+          ${F(L('Filtro', 'Filter'), 'pump.hFil', 0, 30, 0.5, 'm')}
+          ${F(L('Inyector Venturi de fertirriego', 'Fertigation Venturi injector'), 'pump.hVen', 0, 30, 0.5, 'm', L('0 si no lleva', '0 if none'))}
+          ${F(L('Distribución (laterales y válvulas)', 'Distribution (laterals and valves)'), 'pump.hDis', 0, 30, 0.5, 'm')}
+          ${F(L('Presión de trabajo del emisor', 'Emitter operating pressure'), 'pump.pres', 0, 60, 0.5, 'm', L('1 bar ≈ 10.2 m', '1 bar ≈ 10.2 m'))}
+          <h4 style="margin-top:14px">4 · ${L('Bomba', 'Pump')}</h4>
+          ${F(L('Eficiencia de la bomba', 'Pump efficiency'), 'pump.etaB', 0.2, 0.9, 0.01, '', L('En su punto de mejor eficiencia (curva del fabricante)', 'At its best-efficiency point (manufacturer curve)'))}
+          ${F(L('Eficiencia del motor', 'Motor efficiency'), 'pump.etaM', 0.5, 0.97, 0.01)}
+          ${F(L('Eficiencia del variador', 'VFD efficiency'), 'pump.etaV', 0.85, 1, 0.01, '', L('1 si no lleva variador', '1 if no VFD'))}
+        </div>
+        <div><h4>${L('Resultados', 'Results')}</h4>
+          <div class="kpis">${kpi(L('Agua por día', 'Water per day'), fx(r.V, 1), 'm³')}${kpi(L('Caudal', 'Flow'), fx(r.Q, 1), 'm³/h')}${kpi(L('Altura total', 'Total head'), fx(r.H, 1), 'm')}${kpi(L('Potencia eléctrica', 'Electric power'), fx(r.Pel, 0), 'W')}${kpi(L('Bomba sugerida', 'Suggested pump'), fx(r.hp, 2).replace(/\.?0+$/, ''), 'HP')}${kpi(L('Energía por m³', 'Energy per m³'), fx(r.whm3, 0), 'Wh/m³')}</div>
+          <div class="kv" style="margin-top:12px">
+            <span>ET0 ${tagH(et0Src)}</span><span>${fx(r.et0, 2)} ${L('mm/día', 'mm/day')}${p.et0Mode === 'crit' ? ` (${mes[r.crit]})` : ''}</span>
+            <span>${L('Agua del cultivo (ETc)', 'Crop water (ETc)')}</span><span>${fx(r.etc, 2)} ${L('mm/día', 'mm/day')}</span>
+            <span>${L('Lámina a aplicar', 'Gross depth')}</span><span>${fx(r.gross, 2)} ${L('mm/día', 'mm/day')}</span>
+            ${p.qMode === 'emis' ? `<span>${L('Goteros por sector', 'Emitters per sector')}</span><span>${fx(r.nEm, 0)}</span>` : ''}
+            <span>${L('Tiempo de riego', 'Irrigation time')}</span><span>${fx(r.min, 0)} min</span>
+            <span>${L('Velocidad en la tubería', 'Pipe velocity')}</span><span>${fx(r.vel, 2)} m/s</span>
+            <span>${L('Fricción (con locales)', 'Friction (with minor)')}</span><span>${fx(r.hf, 2)} m</span>
+            <span>${L('Potencia hidráulica', 'Hydraulic power')}</span><span>${fx(r.Phid, 0)} W</span>
+            <span>${L('Potencia en el eje', 'Shaft power')}</span><span>${fx(r.Psh, 0)} W</span>
+            <span>${L('Carga del motor', 'Motor load')}</span><span>${fx(r.load * 100, 0)} %</span>
+            <span>${L('Energía de bombeo', 'Pumping energy')}</span><span>${fx(r.E / 1000, 2)} kWh/${L('día', 'day')}</span>
+          </div>
+          ${r.vel > 1.5 ? `<div class="alert warn">${L('Velocidad mayor que 1.5 m/s: conviene una tubería de mayor diámetro (menos fricción y golpe de ariete).', 'Velocity above 1.5 m/s: a larger pipe is advisable (less friction and water hammer).')}</div>` : ''}
+          ${r.min > 600 ? `<div class="alert warn">${L('Más de 10 horas de riego: aumente el caudal o divida en más sectores.', 'More than 10 hours of irrigation: increase the flow or split into more sectors.')}</div>` : ''}
+          ${!tmy && p.et0Mode !== 'man' ? `<div class="alert info">${L('Sin datos horarios del clima: la ET0 usa las temperaturas mínima y máxima del sitio.', 'No hourly climate data: ET0 uses the site’s minimum and maximum temperatures.')}</div>` : ''}
+          <div class="btns" style="margin-top:12px"><button class="btn primary" id="pumpUse">${L('Usar en el perfil de carga', 'Use in the load profile')}</button></div>
+          <div style="margin-top:12px">${chartBox('cEt0', 'h220', 'et0-mensual')}</div>
+        </div>
+      </div>
+      <h4 style="margin-top:18px">🧪 ${L('Pruebas de campo (para que el caudal deje de ser supuesto)', 'Field tests (so the flow is no longer assumed)')}</h4>
+      <div class="grid g-3" style="margin-top:8px">
+        <div class="ftest"><b>${L('Prueba de la cisterna', 'Tank test')}</b><p class="sub" style="margin:4px 0">${L('Cierre la entrada de agua, marque el nivel y riegue normal. Mida cuánto bajó.', 'Close the inlet, mark the level and irrigate as usual. Measure how much it dropped.')}</p>
+          ${F(L('Área de la cisterna', 'Tank area'), 'pump.ft.area', 0.5, 2000, 0.1, 'm²')}${F(L('Descenso del nivel', 'Level drop'), 'pump.ft.drop', 0.1, 500, 0.1, 'cm')}${F(L('Tiempo', 'Time'), 'pump.ft.min', 1, 240, 1, 'min')}
+          <div class="kpis">${kpi(L('Caudal', 'Flow'), fx(qC, 2), 'm³/h')}</div><button class="btn sm" data-qset="${qC.toFixed(3)}">${L('Usar como caudal medido', 'Use as measured flow')}</button></div>
+        <div class="ftest"><b>${L('Prueba del vaso', 'Cup test')}</b><p class="sub" style="margin:4px 0">${L('Ponga un vaso medidor bajo un gotero y mida cuánta agua junta en un tiempo.', 'Put a measuring cup under one emitter and measure how much water it collects.')}</p>
+          ${F(L('Agua recogida', 'Water collected'), 'pump.ft.mL', 1, 5000, 1, 'mL')}${F(L('Tiempo', 'Time'), 'pump.ft.s', 5, 3600, 1, 's')}${F(L('Goteros que riegan a la vez', 'Emitters running at once'), 'pump.ft.n', 1, 1000000, 1)}
+          <div class="kpis">${kpi(L('Por gotero', 'Per emitter'), fx(qG, 2), 'L/h')}${kpi(L('Sector', 'Sector'), fx(qV, 2), 'm³/h')}</div><button class="btn sm" data-qset="${qV.toFixed(3)}">${L('Usar como caudal medido', 'Use as measured flow')}</button></div>
+        <div class="ftest"><b>${L('Manómetro', 'Pressure gauge')}</b><p class="sub" style="margin:4px 0">${L('Al final de la cinta, durante el riego, da la presión real de trabajo del emisor.', 'At the end of the tape, while irrigating, it gives the real emitter operating pressure.')}</p>
+          ${F(L('Lectura', 'Reading'), 'pump.ft.bar', 0, 10, 0.05, 'bar')}
+          <div class="kpis">${kpi(L('Presión', 'Pressure'), fx(hM, 1), 'm')}</div><button class="btn sm" id="presSet" data-h="${hM.toFixed(2)}">${L('Usar como presión de trabajo', 'Use as operating pressure')}</button></div>
+      </div>
+      <p class="note">${L('Bases: FAO-56 (Allen et al., 1998) para Ra y Hargreaves; Hazen-Williams para la fricción; P = ρ·g·Q·H. Hargreaves puede diferir de Penman-Monteith en ± 15–20 %. La bomba se elige con su curva de caudal y altura del fabricante; la potencia sugerida mantiene la carga del motor ≤ 90 %.', 'Basis: FAO-56 (Allen et al., 1998) for Ra and Hargreaves; Hazen-Williams for friction; P = ρ·g·Q·H. Hargreaves may differ from Penman-Monteith by ± 15–20 %. Choose the pump with the manufacturer’s flow-head curve; the suggested power keeps motor load ≤ 90 %.')}</p>
+    </details>`;
+  }
+  function pumpBind(P, redo) {
+    const card = $('pumpCard'); if (!card) return;
+    card.addEventListener('toggle', () => { S.pump.open = card.open; });
+    const st = $('f-pump-start'); if (st) st.addEventListener('change', () => { const m = /^\s*(\d{1,2})(?::(\d{1,2}))?\s*$/.exec(st.value); if (!m || +m[1] > 23 || +(m[2] || 0) > 59) { st.value = S.pump.start; return; } S.pump.start = String(+m[1]).padStart(2, '0') + ':' + String(+(m[2] || 0)).padStart(2, '0'); redo(); });
+    card.querySelectorAll('[data-qset]').forEach(b => b.onclick = () => { const q = +b.dataset.qset; if (!(q > 0)) return; S.pump.qMode = 'med'; S.pump.Qmed = Math.round(q * 100) / 100; redo(); });
+    if ($('presSet')) $('presSet').onclick = () => { S.pump.pres = Math.round(+$('presSet').dataset.h * 10) / 10; redo(); };
+    $('pumpUse').onclick = () => {
+      const { r } = pumpCalc(), hpT = String(+r.hp.toFixed(2));
+      const it = { n: L(`Bomba de riego ${hpT} HP (herramienta de bombeo)`, `${hpT} HP irrigation pump (pumping tool)`), W: Math.round(r.Pel), t: S.pump.start, d: Math.max(5, Math.round(r.min / 5) * 5), pump: true };
+      if (S.load.prof !== 'custom') { S.load.prof = 'custom'; S.load.items = []; }
+      if (!Array.isArray(S.load.items)) S.load.items = [];
+      const i = S.load.items.findIndex(x => x.pump); if (i >= 0) S.load.items[i] = it; else S.load.items.unshift(it);
+      if (S.inv.id !== 'none') S.load.vfd = true;
+      redo();
+      setTimeout(() => { const c = document.querySelector('#p-conv [data-li="0"]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 50);
+    };
+    const { months, r } = pumpCalc(), xs = months.map((_, i) => i + 1), mes = MES();
+    CHART.draw($('cEt0'), { xs, xmin: 0.5, xmax: 12.5, xticks: xs.map((x, i) => ({ x, label: mes[i] })), series: [{ type: 'bar', ys: months.map(m => m.et0), color: css('--s1'), bw: 0.7, label: 'ET0' }], pts: S.pump.et0Mode === 'man' ? [] : [{ x: (S.pump.et0Mode === 'month' ? S.pump.month : r.crit) + 1, y: r.et0, color: css('--accent'), label: L('diseño', 'design') }], xl: L('Mes', 'Month'), yl: L('ET0 (mm/día)', 'ET0 (mm/day)'), ymaxL: Math.max(...months.map(m => m.et0)) * 1.2 });
+  }
   /* ---------- Perfil de carga personalizado ----------
      Lista de equipos (potencia, hora de inicio, duración). Se convierte en la demanda promedio
      de cada cuarto de hora (simulación de un día) y de cada hora (simulación anual). */
@@ -85,6 +191,7 @@
     SYS.LOADPROF.custom = prof; S.load.P = Math.round(Pk);
   }
   function ensure() {
+    { const d = PUMP_DEF(); S.pump = Object.assign(d, S.pump || {}); S.pump.ft = Object.assign(PUMP_DEF().ft, S.pump.ft || {}); }
     syncLoad();
     const N = S.mod.rows * S.mod.cols; S.mod.groups = Math.max(1, Math.min(S.mod.groups, N));
     S.G = rs(S.G, S.arr.Np, null); S.T = rs(S.T, S.arr.Np, null); S.bp = rs(S.bp, S.arr.Np, null);
@@ -728,6 +835,7 @@
           <div style="margin-top:12px">${chartBox('cLoad', 'h260', 'perfil-carga')}</div>
         </div>
       </div>
+      ${pumpCard()}
       <div id="ccBox" style="margin-top:24px"></div>
       <div class="card" style="margin-top:24px"><h3>${L('Conductores y línea de distribución', 'Conductors and distribution line')}</h3><p class="sub">${L('Resistencia de ida y vuelta con corrección por temperatura. Recomendación: caída ≤ 3 % en CC y en la línea de distribución; ampacidad ≥ 125 % de la corriente (NEC).', 'Round-trip resistance with temperature correction. Recommendation: drop ≤ 3 % on DC and on the distribution line; ampacity ≥ 125 % of current (NEC).')}</p>
         <div class="tscroll"><table class="t"><thead><tr><th>${L('Tramo', 'Segment')}</th><th>${L('Longitud', 'Length')} (m)</th><th>${L('Calibre', 'Gauge')}</th><th>${L('Material', 'Material')}</th><th>I (A)</th><th>V (V)</th><th>ΔV</th><th>${L('Pérdida', 'Loss')}</th><th>${L('Ampacidad', 'Ampacity')}</th><th>${L('Sugerido', 'Suggested')}</th></tr></thead><tbody>
@@ -754,6 +862,7 @@
     P.querySelectorAll('[data-ldel]').forEach(b => b.onclick = () => { S.load.items.splice(+b.dataset.ldel, 1); if (!S.load.items.length) S.load.items.push({ n: L('Equipo 1', 'Appliance 1'), W: 0, t: '08:00', d: 60 }); ldRedo(); });
     if ($('ldAdd')) $('ldAdd').onclick = () => { S.load.items.push({ n: L(`Equipo ${S.load.items.length + 1}`, `Appliance ${S.load.items.length + 1}`), W: 100, t: '08:00', d: 60 }); ldRedo(); };
     if ($('ldRiego')) $('ldRiego').onclick = () => { S.load.items = RIEGO_EJ(); S.load.pf = 0.9; ldRedo(); };
+    pumpBind(P, ldRedo);
     const warn = [];
     if (inv.id !== 'none' && Math.abs(inv.Vdc - bm.Vn) / inv.Vdc > 0.15) warn.push(['bad', L(`Voltaje incompatible: inversor de ${inv.Vdc} V CC con banco de ${fx(bm.Vn, 1)} V.`, `Incompatible voltage: ${inv.Vdc} V DC inverter with a ${fx(bm.Vn, 1)} V bank.`)]);
     if (inv.id !== 'none' && S.load.P > inv.P) warn.push(['bad', L('La carga pico supera la potencia nominal del inversor.', 'Peak load exceeds the inverter rated power.')]);

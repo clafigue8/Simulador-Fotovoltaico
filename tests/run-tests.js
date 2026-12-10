@@ -5,7 +5,7 @@ const path = require('path'), R = path.join(__dirname, '..') + '/';
 global.window = global; global.document = { createElement: () => ({}), head: { appendChild() { } } };
 global.performance = { now: () => Date.now() };
 ['data/modules.js', 'data/modules-placas.js', 'data/modules-2026.js', 'data/inverters.js', 'data/tmy-tgu.js', 'data/tmy-cho.js',
-  'assets/js/pv.js', 'assets/js/solar.js', 'assets/js/system.js', 'assets/js/sim.js', 'assets/js/install.js'].forEach(f => require(R + f));
+  'assets/js/pv.js', 'assets/js/solar.js', 'assets/js/system.js', 'assets/js/sim.js', 'assets/js/install.js', 'assets/js/pump.js'].forEach(f => require(R + f));
 const X = window.PAGES_EXT._test;
 const PV = global.PV, SOLAR = global.SOLAR, SYS = global.SYS, SIM = global.SIM;
 const out = []; const T = (name, ok, det) => out.push([ok ? 'PASA' : 'FALLA', name, det]);
@@ -92,6 +92,18 @@ SOLAR.loadTMY('tgu').then(tmy => {
   // 10) batería
   const bm = SYS.batModel(SYS.BATTERIES.find(b => b.id === 'lfp24'), 1, 2);
   T('Energía útil de batería = V·Ah·DoD', Math.abs(bm.Ecap_use - 25.6 * 200 * 0.9 / 1000) < 1e-6, `${bm.Ecap_use.toFixed(3)} kWh`);
+  // 11) bombeo para riego
+  const PUMP = global.PUMP;
+  const Ra = PUMP.ra(-20, 246);   // FAO-56, ejemplo 8 (20° S, 3 de septiembre): 32.2 MJ/m²·día
+  T('Radiación extraterrestre (FAO-56, ejemplo 8: 32.2 MJ/m²·día)', Math.abs(Ra - 32.2) < 0.2, `${Ra.toFixed(2)} MJ/m²·día`);
+  // Hazen-Williams (C 150) contra Darcy-Weisbach con Swamee-Jain para PVC (ε 0.0015 mm), 6 m³/h en 50 mm, 130 m
+  const hw = PUMP.hazen(6, 130, 50, 150), Qs = 6 / 3600, Dm = 0.05, v = Qs / (Math.PI * Dm * Dm / 4), Re = v * Dm / 1.0e-6;
+  const fD = 0.25 / Math.pow(Math.log10(1.5e-6 / (3.7 * Dm) + 5.74 / Math.pow(Re, 0.9)), 2), hdw = fD * 130 / Dm * v * v / (2 * 9.81);
+  T('Fricción Hazen-Williams coincide con Darcy-Weisbach (PVC, ± 15 %)', Math.abs(hw / hdw - 1) < 0.15, `HW ${hw.toFixed(2)} m · DW ${hdw.toFixed(2)} m`);
+  const pd = { area: 4200, kc: 1, kmalla: 0.8, effR: 0.9, et0Mode: 'man', et0Man: 4.6, month: 3, qMode: 'med', Qmed: 6, cinta: 1200, esp: 0.2, qg: 1,
+    dz: 5, L: 130, D: 50, C: 150, kmen: 10, hFil: 3, hVen: 8, hDis: 3, pres: 10, etaB: 0.6, etaM: 0.86, etaV: 0.96 };
+  const pr = PUMP.design(pd, Array(12).fill({ et0: 4.6 }));
+  T('Bombeo: P = ρ·g·Q·H y energía = potencia × tiempo', Math.abs(pr.Phid - 9810 * 6 / 3600 * pr.H) < 1e-6 && Math.abs(pr.E - pr.Pel * pr.V / 6) < 1e-6 && pr.hp === 1.5, `H ${pr.H.toFixed(1)} m · ${pr.Pel.toFixed(0)} W · ${pr.hp} HP`);
   // salida
   console.log(out.map(([a, b, c]) => `${a}\t${b}\t${c}`).join('\n'));
   const pass = out.filter(x => x[0] === 'PASA').length;
