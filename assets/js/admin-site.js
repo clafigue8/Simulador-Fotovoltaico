@@ -66,6 +66,7 @@
   }
 
   /* =================== ⚙️ Datos técnicos =================== */
+  const PRECIOS = [['panel', 'Módulos fotovoltaicos', 'USD/W'], ['estructura', 'Estructura de montaje', 'USD/módulo'], ['mppt', 'Controlador de carga', 'USD/A'], ['bateria', 'Baterías', 'USD/kWh'], ['inversor', 'Inversor aislado', 'USD/kW'], ['vfd', 'Variador de frecuencia', 'USD/HP'], ['bomba', 'Bomba', 'USD/HP'], ['protDC', 'Protecciones de CC', 'USD'], ['protAC', 'Protecciones de CA', 'USD'], ['cable', 'Cableado y accesorios', 'USD'], ['tierra', 'Puesta a tierra', 'USD'], ['caseta', 'Caseta o gabinete', 'USD'], ['hidraulica', 'Hidráulica', 'USD']];
   async function datos(el) {
     await load();
     const exL = k => fx(get(W, 'excedentes.' + k) / 1000 * W.fx, 4);
@@ -78,10 +79,11 @@
         ${card('⚖️ Ley y supuestos', num('Límite de producción', 'ley.limite', 0.1, '% del consumo', 'Art. 47 A.ii (CREE-07-2025): menos del 100 %.') + num('Pérdidas en CC por defecto', 'ley.perdidas', 0.5, '%', 'Suciedad, mismatch, cables y LID.'))}
         ${card('💰 Análisis financiero (caso base)', num('Horizonte del análisis', 'finanzas.horizonte', 1, 'años') + num('Pérdida de producción de los paneles', 'finanzas.degr', 0.1, '%/año') + num('Costo anual de O&M', 'finanzas.om', 0.25, '% de la inversión') + num('Aumento anual de las tarifas', 'finanzas.aumTarifa', 0.5, '%/año') + num('Aumento anual del O&M', 'finanzas.aumOM', 0.5, '%/año') + `<label class="af"><span>Financiamiento</span><span class="ain"><select data-p="finanzas.financ"><option value="prestamo" ${get(W, 'finanzas.financ') === 'prestamo' ? 'selected' : ''}>Con préstamo</option><option value="propia" ${get(W, 'finanzas.financ') === 'propia' ? 'selected' : ''}>Fondos propios</option></select></span></label>` + num('Parte financiada con préstamo', 'finanzas.pctFin', 5, '%') + num('Plazo del préstamo', 'finanzas.plazo', 1, 'años') + num('Tasa de interés del préstamo', 'finanzas.tasa', 0.25, '%') + num('Tasa de descuento (VAN)', 'finanzas.descuento', 0.5, '%') + num('Reemplazo de inversores en el año', 'finanzas.reemplazoAnio', 1, '') + num('Costo del reemplazo', 'finanzas.reemplazoPct', 1, '% de la inversión'), 'Valores con los que arranca el análisis financiero de Inicio. Cada visitante puede cambiarlos y crear escenarios.')}
       </div>
+      ${card('🧾 Precios para el presupuesto de sistemas aislados', PRECIOS.map(([k, n, u]) => `<div class="agrid3">${num(n, 'precios.' + k + '.v', 0.001, u)}${txt('Tienda', 'precios.' + k + '.tienda', 'Ej.: Sycom, Tegucigalpa')}${txt('Fecha de la cotización', 'precios.' + k + '.fecha', 'AAAA-MM-DD')}</div>`).join('') + num('Jornal del técnico', 'mano.tecnico', 1, 'L/día') + num('Jornal del ayudante', 'mano.ayudante', 1, 'L/día') + num('Transporte e imprevistos', 'mano.imprev', 0.5, '%'), 'Con tienda y fecha, el precio aparece como cotizado (rango ± 5 %); sin ellos, como precio de referencia (− 15 / + 25 %). El tipo de cambio es el de la tarjeta Excedentes y cambio.')}
       ${saveBar('svD', 'rsD')}`;
     bindInputs(el, 'svD');
     $('svD').onclick = async () => { try { await save(); datos(el); } catch (e) { TOAST('No se pudo guardar.'); } };
-    $('rsD').onclick = async () => { if (!confirm('¿Volver a los valores originales de tarifas, costos y supuestos?')) return; for (const k of ['tarifas', 'excedentes', 'fx', 'costos', 'ley', 'finanzas']) W[k] = SC.clone(SC.DEFAULTS[k]); await save('Valores originales restaurados.'); datos(el); };
+    $('rsD').onclick = async () => { if (!confirm('¿Volver a los valores originales de tarifas, costos y supuestos?')) return; for (const k of ['tarifas', 'excedentes', 'fx', 'costos', 'ley', 'finanzas', 'precios', 'mano']) W[k] = SC.clone(SC.DEFAULTS[k]); await save('Valores originales restaurados.'); datos(el); };
   }
 
   /* =================== 🔌 Equipos =================== */

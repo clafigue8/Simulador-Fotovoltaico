@@ -1012,10 +1012,12 @@
       <div class="card" style="margin-top:24px"><div class="chead"><div><h3>${L('Simulación anual', 'Annual simulation')}</h3><p class="sub">${L('8 760 horas con el año meteorológico típico. Tarda unos segundos.', '8,760 hours with the typical meteorological year. Takes a few seconds.')}</p></div><button class="btn pri" id="btnYear">${L('Simular año', 'Simulate year')}</button></div>
         <div class="progress" id="yProg" style="display:none"><i></i></div>
         <div id="yearOut"></div>
-      </div>`;
+      </div>
+      <div id="budBox" style="margin-top:24px"></div>`;
     $('simDate').onchange = e => { if (e.target.value) { S.site.date = e.target.value; DAY = null; runDay(); } };
     $('btnDay').onclick = runDay; $('btnYear').onclick = runYear;
     bindExports($('p-sim'));
+    if (window.PAGES_EXT && window.PAGES_EXT.budgetBox) window.PAGES_EXT.budgetBox($('budBox'));
     if (DAY) drawDay(); else runDay();
     if (YEAR) drawYear();
   }

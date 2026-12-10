@@ -472,6 +472,7 @@ input[type=range]{accent-color:var(--primary)}
 .admnav .admsite{margin-left:auto;font-size:14px;color:var(--primary2);text-decoration:none;padding:9px 12px}
 .acard{margin-top:16px}.acard h3{margin-bottom:6px}.asub{color:var(--muted);font-size:13.5px;margin:0 0 10px}
 .agrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
+.agrid3{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:0 12px;align-items:end;border-bottom:1px dashed var(--line);padding:4px 0}
 .af{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;align-items:center;padding:7px 0;border-top:1px dashed var(--line);font-size:14.5px;color:var(--ink2)}
 .af:first-of-type{border-top:0}.af small{display:block;color:var(--muted);font-size:12.5px}
 .af.wide{grid-template-columns:1fr;gap:4px}.af input[type=text],.af textarea,.af select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font:14.5px var(--sans);color:var(--ink)}
@@ -495,7 +496,7 @@ input[type=range]{accent-color:var(--primary)}
 .cprev{border:1px solid var(--line);border-radius:12px;overflow:hidden}.cph{display:flex;align-items:center;gap:10px;padding:14px;color:#fff;font-weight:600}.cph i{width:30px;height:30px;border-radius:8px}
 .cpb{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px;background:var(--surface2)}.cpt{background:color-mix(in srgb,var(--cp) 12%,#fff);color:var(--cp);border:1px solid var(--cp);border-radius:10px;padding:5px 12px;font-weight:600;font-size:13px}
 .cbtn{background:var(--cp);color:#fff;border-radius:9px;padding:6px 14px;font-size:13px;font-weight:600}.cst{color:var(--ca);letter-spacing:1px}.cbar{flex:1 1 100%;height:8px;background:#e5e7eb;border-radius:9px;overflow:hidden}.cbar i{display:block;width:65%;height:100%;background:var(--cp2)}
-@media (max-width:860px){.agrid2,.aform,.cpres{grid-template-columns:1fr}.af{grid-template-columns:1fr 150px}.admnav .admsite{margin-left:0}.hrow{grid-template-columns:110px 1fr 34px}}
+@media (max-width:860px){.agrid2,.agrid3,.aform,.cpres{grid-template-columns:1fr}.af{grid-template-columns:1fr 150px}.admnav .admsite{margin-left:0}.hrow{grid-template-columns:110px 1fr 34px}}
 
 /* ---------- Análisis financiero y escenarios ---------- */
 .fin>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}

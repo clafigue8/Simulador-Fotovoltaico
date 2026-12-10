@@ -27,6 +27,16 @@
     fx: 27.07,                               // L/USD, BCH
     costos: { res: 1.10, apt: 1.00, com: 0.85, gas: 0.90, farm: 0.69 },   // USD/Wp instalado
     ley: { limite: 100, perdidas: 7 },
+    // Precios de equipos para el presupuesto de sistemas aislados (USD). Con tienda y fecha cuentan como cotizados;
+    // sin ellos son precios de referencia de mercado (sin cotizar).
+    precios: {
+      panel: { v: 0.273, tienda: '', fecha: '' }, estructura: { v: 127, tienda: '', fecha: '' }, mppt: { v: 10, tienda: '', fecha: '' },
+      bateria: { v: 195, tienda: '', fecha: '' }, inversor: { v: 240, tienda: '', fecha: '' }, vfd: { v: 127, tienda: '', fecha: '' },
+      bomba: { v: 433, tienda: '', fecha: '' }, protDC: { v: 420, tienda: '', fecha: '' }, protAC: { v: 180, tienda: '', fecha: '' },
+      cable: { v: 400, tienda: '', fecha: '' }, tierra: { v: 150, tienda: '', fecha: '' }, caseta: { v: 500, tienda: '', fecha: '' },
+      hidraulica: { v: 400, tienda: '', fecha: '' }
+    },
+    mano: { tecnico: 1200, ayudante: 700, imprev: 10 },   // L/día por persona; % de transporte e imprevistos
     // Supuestos del análisis financiero (caso base)
     finanzas: { horizonte: 25, degr: 0.5, om: 1, aumTarifa: 0, aumOM: 0, financ: 'prestamo', pctFin: 80, plazo: 5, tasa: 9, descuento: 10, reemplazoAnio: 13, reemplazoPct: 10 },
     textos: {
