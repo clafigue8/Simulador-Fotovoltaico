@@ -102,8 +102,10 @@
   }
 
   /* ---------- Vista ---------- */
+  const SHOW_BUDGET = false;   // oculto por ahora: cambiar a true para volver a mostrar la tarjeta
   EXT.budgetBox = function (el) {
     if (!el) return;
+    if (!SHOW_BUDGET) { el.innerHTML = ''; el.style.display = 'none'; return; }
     const { kpi, esc, fx } = A(), B = state(), R = calc(), cfg = CFG();
     const nf = (v, d = 0) => (+v).toLocaleString(A().LANG === 'en' ? 'en-US' : 'es-HN', { minimumFractionDigits: d, maximumFractionDigits: d });
     const tag = s => ({ cot: `<span class="ptag ok">🟢 ${L('cotizado', 'quoted')}</span>`, usr: `<span class="ptag info">✏️ ${L('su precio', 'your price')}</span>`, ref: `<span class="ptag warn">🟡 ${L('referencia', 'reference')}</span>` })[s];
