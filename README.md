@@ -1,6 +1,6 @@
-# Sistema Fotovoltaico Seminario
+# Simulador de Sistemas Fotovoltaicos
 
-Simulador interactivo de un sistema fotovoltaico aislado, desde la celda hasta el arreglo completo con batería, controlador de carga y consumo. Hecho para el Seminario de Investigación de Ingeniería Eléctrica de la UNAH.
+Simulador interactivo de un sistema fotovoltaico aislado, desde la celda hasta el arreglo completo con batería, controlador de carga y consumo. Proyecto propio de Claudia I. Figueroa, presentado en el Seminario de Investigación de Ingeniería Eléctrica de la UNAH.
 
 **▶ Abrir el simulador:** https://simuladorfotovoltaico.online/
 
@@ -77,7 +77,7 @@ No necesita instalación: abre el enlace de arriba. Para usarlo sin internet, de
 
 ## English
 
-Interactive simulator of a stand-alone photovoltaic system, from a single cell up to the full array with battery, charge controller and load. Built for the Research Seminar of Electrical Engineering at UNAH (Honduras).
+Interactive simulator of a stand-alone photovoltaic system, from a single cell up to the full array with battery, charge controller and load. An independent project by Claudia I. Figueroa, presented at the Research Seminar of Electrical Engineering at UNAH (Honduras).
 
 **▶ Open the simulator:** https://simuladorfotovoltaico.online/?lang=en
 
