@@ -1,19 +1,19 @@
-Copyright (c) 2026 Los autores del Simulador de Sistemas Fotovoltaicos (simuladorfotovoltaico.online).
+Copyright (c) 2026 Claudia I. Figueroa, autora del Simulador de Sistemas Fotovoltaicos (simuladorfotovoltaico.online).
 Todos los derechos reservados. / All rights reserved.
 
 ESPAÑOL
 El código fuente, el diseño, los textos, los gráficos y los modelos de cálculo del
-Simulador de Sistemas Fotovoltaicos (simuladorfotovoltaico.online) son propiedad de sus
-autores y están protegidos por las leyes de derechos de autor.
+Simulador de Sistemas Fotovoltaicos (simuladorfotovoltaico.online) son propiedad de su
+autora, Claudia I. Figueroa, y están protegidos por las leyes de derechos de autor.
 
 Se permite únicamente usar el simulador en línea, sin costo, con fines personales,
-educativos o académicos. Queda prohibido, sin autorización previa y por escrito de los
-autores: copiar, reproducir, modificar, traducir, redistribuir, publicar, sublicenciar,
+educativos o académicos. Queda prohibido, sin autorización previa y por escrito de la
+autora: copiar, reproducir, modificar, traducir, redistribuir, publicar, sublicenciar,
 vender o crear obras derivadas de todo o parte del código fuente, del diseño o de los
 modelos de cálculo, así como alojar copias del sitio en otros dominios.
 
 Para citar el trabajo en publicaciones académicas, se pide hacer referencia al sitio y a
-sus autores. Para solicitar autorización, use la sección «Opiniones y sugerencias» del sitio.
+su autora. Para solicitar autorización, use la sección «Opiniones y sugerencias» del sitio.
 
 Los componentes de terceros conservan sus propias licencias: three.js y OrbitControls
 (licencia MIT, Copyright 2010-2022 Three.js Authors), la tipografía Inter (SIL Open Font
@@ -22,10 +22,10 @@ la ENEE y el BCH, según sus propios términos.
 
 ENGLISH
 The source code, design, text, graphics and calculation models of the Photovoltaic System
-Simulator are the property of their authors and are protected by copyright law. You may
+Simulator are the property of their author, Claudia I. Figueroa, and are protected by copyright law. You may
 only use the online simulator, free of charge, for personal, educational or academic
 purposes. Copying, reproducing, modifying, translating, redistributing, publishing,
 sublicensing, selling or creating derivative works from all or part of the source code,
 design or calculation models, or hosting copies of the site on other domains, is
-prohibited without the authors' prior written permission. Third-party components keep
+prohibited without the author's prior written permission. Third-party components keep
 their own licenses as listed above.
