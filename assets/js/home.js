@@ -580,7 +580,7 @@
   /* ---------- Llevar el diseño al simulador detallado ---------- */
   function applyDetailed() {
     const S = A().S, c = calc; if (!c) return;
-    S.modId = HOME.modId; S.G = []; S.T = []; S.bp = [];
+    S.modId = HOME.modId ?? typIdx(HOME.fmt); S.G = []; S.T = []; S.bp = [];   // el panel típico no tiene índice propio: se usa el del formato elegido
     let Ns = c.strings ? c.strings.s : Math.min(8, Math.max(1, Math.round(c.n / Math.max(1, Math.round(Math.sqrt(c.n / 3))))));
     Ns = Math.min(8, Ns); let Np = Math.min(6, Math.max(1, Math.round(c.n / Ns)));
     S.arr.Ns = Ns; S.arr.Np = Np;
