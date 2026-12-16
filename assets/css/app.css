@@ -311,9 +311,9 @@ footer{border-color:var(--line)}
 
 /* ---------- información plegable y números normales ---------- */
 .tip{display:inline-flex;flex-direction:column;max-width:100%;margin:8px 8px 0 0;vertical-align:top}
-.tip > .alert,.tip > .note{display:none;margin:6px 0 0}
+.tip > .alert,.tip > .note,.tip > p{display:none;margin:6px 0 0}
 .tip.open{display:flex;width:100%}
-.tip.open > .alert,.tip.open > .note{display:block}
+.tip.open > .alert,.tip.open > .note,.tip.open > p{display:block}
 .tipbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface2);border-radius:999px;padding:3px 10px 3px 6px;font-size:12.5px;color:var(--muted);cursor:pointer;max-width:100%;text-align:left}
 .tipbtn i{font-style:normal;font-size:15px;line-height:1}
 .tipbtn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -334,6 +334,7 @@ footer{border-color:var(--line)}
 input[type=range]{accent-color:var(--primary)}
 .fnode.hot .ic{border-color:var(--accent)}
 .q .tip{margin:6px 0 2px}
+.intro .tip{margin:10px 0 0}.intro .tip p{margin:8px 0 0}.chead .tip,.card>.tip{margin:4px 0 12px}.tip p.sub{margin:8px 0 0}
 
 /* ---------- vista 3D de Inicio más baja y HUD discreto ---------- */
 .hero .c3d{aspect-ratio:16/9;max-height:58vh}

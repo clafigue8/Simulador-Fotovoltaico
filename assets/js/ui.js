@@ -294,8 +294,10 @@
   const SKIP = '#hBillNote, #cpMsg, dialog *';
   function tipify(root) {
     root.querySelectorAll('.kv > span:nth-child(even)').forEach(el => { if (!el.children.length) { const r = roundTxt(el.textContent); if (r !== el.textContent) el.textContent = r; } });
-    root.querySelectorAll('.alert:not([data-tip]), p.note:not([data-tip])').forEach(el => {
+    // textos de ayuda: avisos, notas, la descripción de cada página y los subtítulos explicativos de las tarjetas
+    root.querySelectorAll('.alert:not([data-tip]), p.note:not([data-tip]), .intro > p:not([data-tip]), p.sub:not([id]):not([data-tip])').forEach(el => {
       if (el.matches(SKIP) || !el.textContent.trim()) return;
+      if (el.matches('p.sub') && (el.closest('summary') || el.textContent.trim().length < 40)) return;
       el.dataset.tip = '1';
       const bad = el.classList.contains('bad'), warn = el.classList.contains('warn');
       const t = el.querySelector(':scope > b');
