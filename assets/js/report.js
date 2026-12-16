@@ -46,6 +46,32 @@
     let sec = 0; const h2 = t => `<h2>${++sec}. ${t}</h2>`;
     let html = `<header><div class="brand">${L('Simulador de Sistemas Fotovoltaicos', 'Photovoltaic Systems Simulator')}</div><h1>${L('Informe del proyecto fotovoltaico', 'Photovoltaic project report')}</h1><div class="meta">${place} · ${date}</div></header>`;
 
+    // planteamiento del problema, redactado como enunciado de clase con todos los datos
+    const site = S.site, ns = v => `${fx(Math.abs(v), 4)}° ${v >= 0 ? 'N' : 'S'}`, ew = v => `${fx(Math.abs(v), 4)}° ${v >= 0 ? 'E' : L('O', 'W')}`;
+    const lat = H.loc ? H.loc.lat : site.lat, lon = H.loc ? H.loc.lon : site.lon;
+    const bills = (H.bills || []).filter(x => x > 0);
+    const gp = m.gP != null ? `, ${L('coeficiente de potencia', 'power coefficient')} ${fx(m.gP, 2)} %/°C` : '';
+    const hasW = /\d\s*W\b/.test(m.name), modTxt = `${esc(m.name)}${hasW ? '' : ` ${L('de', 'of')} ${fx(m.Pstc, 0)} W`} (Voc = ${fx(m.Voc, 2)} V, Isc = ${fx(m.Isc, 2)} A, Vmp = ${fx(m.Vmp, 2)} V, Imp = ${fx(m.Imp, 2)} A${gp})`;
+    const mountTxt = H.mount === 'roof' ? L('sobre el techo, con poca ventilación', 'on the roof, with little ventilation') : L('en estructura con buena ventilación', 'on a well-ventilated rack');
+    let enun;
+    if (farm) {
+      enun = L(`Se desea diseñar un parque solar de ${fx(H.farmMW, 1)} MW en CA para vender energía a la red, ubicado en ${place} (${ns(lat)}, ${ew(lon)}). Los módulos se instalarán con una inclinación de ${fx(H.tilt, 0)}° y orientación de ${fx(H.az, 0)}° (180° = sur). Se utilizará el módulo ${modTxt} y el inversor ${esc(inv.name)}. Para el recurso solar se usará el año meteorológico típico de PVGIS, hora por hora.`,
+        `A ${fx(H.farmMW, 1)} MW AC solar park is to be designed to sell energy to the grid, located at ${place} (${ns(lat)}, ${ew(lon)}). Modules will be installed with a tilt of ${fx(H.tilt, 0)}° and azimuth of ${fx(H.az, 0)}° (180° = south). The module is ${modTxt} and the inverter is ${esc(inv.name)}. The solar resource is the hourly PVGIS typical meteorological year.`);
+    } else {
+      const sys = c.bes ? L('conectado a la red con baterías (híbrido)', 'grid-connected with batteries (hybrid)') : L('conectado a la red', 'grid-connected');
+      enun = L(`Se desea diseñar un sistema fotovoltaico ${sys} para ${({ res: 'una vivienda', apt: 'un edificio de apartamentos', com: 'un comercio o industria', gas: 'una gasolinera' })[H.kind] || 'un usuario'} en ${place} (${ns(lat)}, ${ew(lon)}, ${fx(site.alt, 0)} m de altitud). `, `A ${sys} photovoltaic system is to be designed for a ${(KINDS()[H.kind] || '').toLowerCase()} located at ${place} (${ns(lat)}, ${ew(lon)}, ${fx(site.alt, 0)} m altitude). `)
+        + (bills.length > 1 ? L(`Las facturas de los últimos ${bills.length} meses registran ${bills.slice(0, -1).map(b => fx(b, 0)).join(', ')} y ${fx(bills[bills.length - 1], 0)} kWh, con un consumo promedio de ${fx(H.kwh, 0)} kWh/mes`, `The last ${bills.length} bills show ${bills.slice(0, -1).map(b => fx(b, 0)).join(', ')} and ${fx(bills[bills.length - 1], 0)} kWh, an average consumption of ${fx(H.kwh, 0)} kWh/month`) : L(`El consumo promedio es de ${fx(H.kwh, 0)} kWh/mes`, `Average consumption is ${fx(H.kwh, 0)} kWh/month`))
+        + L(`; la demanda máxima ${H.dmax > 0 ? 'registrada' : 'estimada'} es de ${fx(c.dmax, 1)} kW. Se quiere cubrir el ${fx(H.cover * 100, 0)} % del consumo anual. `, ` and the ${H.dmax > 0 ? 'recorded' : 'estimated'} maximum demand is ${fx(c.dmax, 1)} kW. The goal is to cover ${fx(H.cover * 100, 0)} % of annual consumption. `)
+        + L(`Los módulos se instalarán ${mountTxt}, con una inclinación de ${fx(H.tilt, 0)}° y orientación de ${fx(H.az, 0)}° (180° = sur). Se utilizará el módulo ${modTxt}${c.auto ? '; el inversor debe seleccionarse' : ` y el inversor ${esc(inv.name)}`}. `, `Modules will be installed ${mountTxt}, with a tilt of ${fx(H.tilt, 0)}° and azimuth of ${fx(H.az, 0)}° (180° = south). The module is ${modTxt}${c.auto ? '; the inverter must be selected' : ` and the inverter is ${esc(inv.name)}`}. `)
+        + L(`Las pérdidas en corriente continua (suciedad, desajuste, cables y degradación inicial) se estiman en ${fx(H.lossDC, 1)} %. Para el recurso solar se usará el año meteorológico típico de PVGIS, hora por hora; la temperatura ambiente de diseño va de ${fx(c.Tmin, 0)} °C a ${fx(c.Tmax, 0)} °C. `, `DC losses (soiling, mismatch, cables and initial degradation) are estimated at ${fx(H.lossDC, 1)} %. The solar resource is the hourly PVGIS typical meteorological year; the design ambient temperature ranges from ${fx(c.Tmin, 0)} °C to ${fx(c.Tmax, 0)} °C. `)
+        + (c.bes ? L(`El sistema incluye un banco de baterías de ${fx(c.bes.E0, 1)} kWh que reserva el ${fx(H.bes.reserve, 0)} % de su energía para alimentar ${fx(H.bes.crit, 1)} kW de cargas críticas durante cortes. `, `The system includes a ${fx(c.bes.E0, 1)} kWh battery bank that reserves ${fx(H.bes.reserve, 0)} % of its energy to supply ${fx(H.bes.crit, 1)} kW of critical loads during outages. `) : '')
+        + L(`Según la normativa de autoproductores, la producción anual no debe superar el ${fx(H.lawPct, 0)} % del consumo anual.`, `Under the self-generation rules, annual production must not exceed ${fx(H.lawPct, 0)} % of annual consumption.`);
+    }
+    const asks = farm
+      ? [L('Número de módulos, potencia pico e inversores.', 'Number of modules, peak power and inverters.'), L('Producción anual y mensual, y rendimiento específico.', 'Annual and monthly production, and specific yield.'), L('Requisitos para operar como empresa generadora.', 'Requirements to operate as a generating company.')]
+      : [L('Número de módulos y potencia pico del arreglo.', 'Number of modules and array peak power.'), L('Inversor y configuración de strings, verificando las tensiones en frío y en caliente.', 'Inverter and string configuration, checking cold and hot voltages.'), L('Producción anual y mensual, rendimiento específico y factor de rendimiento (PR).', 'Annual and monthly production, specific yield and performance ratio (PR).'), L('Fracción del consumo cubierta y energía exportada a la red.', 'Share of consumption covered and energy exported to the grid.'), L('Verificación de la normativa hondureña.', 'Check of Honduran regulations.'), L('Protecciones y conductores, con su memoria de cálculo.', 'Protections and conductors, with the calculation report.'), L('Diagrama unifilar.', 'Single-line diagram.')];
+    html += `<h2>${L('Planteamiento', 'Problem statement')}</h2><p class="enun">${enun}</p><p><b>${L('Se pide:', 'Required:')}</b></p><ol type="a" class="asks">${asks.map(a => `<li>${a}</li>`).join('')}</ol>`;
+
     // 1. datos de entrada
     html += h2(L('Datos del proyecto', 'Project data'));
     html += kv([
@@ -54,7 +80,7 @@
       farm ? null : [L('Consumo mensual', 'Monthly consumption'), `${fx(H.kwh, 0)} kWh`],
       farm ? null : [L('Demanda máxima', 'Maximum demand'), `${fx(c.dmax, 1)} kW`],
       [L('Inclinación y orientación', 'Tilt and azimuth'), `${fx(H.tilt, 0)}° · ${fx(H.az, 0)}° (180° = ${L('sur', 'south')})`],
-      [L('Módulo', 'Module'), `${esc(m.name)} (${fx(m.Pstc, 0)} W)`],
+      [L('Módulo', 'Module'), /\d\s*W\b/.test(m.name) ? esc(m.name) : `${esc(m.name)} (${fx(m.Pstc, 0)} W)`],
       inv ? [L('Inversor', 'Inverter'), esc(inv.name)] : null,
       [L('Datos meteorológicos', 'Weather data'), L('Año meteorológico típico de PVGIS (hora por hora)', 'PVGIS typical meteorological year (hourly)')]
     ]);
@@ -116,7 +142,7 @@
     .fig{margin:6px 0 4px}.fig.sld svg{width:100%;height:auto;max-height:225mm}
     .memo table{font-size:8.4pt}.memo td{white-space:normal!important}.memo tr.msec td{background:#eef2ef;font-weight:700}
     .mtag{display:inline-block;min-width:16px;text-align:center;border:.6pt solid #333;border-radius:3px;font-size:7.5pt;font-weight:700;padding:0 3px;color:#111;background:#fff}
-    .small{font-size:8.6pt;color:#444;margin:2px 0 6px}.pb{break-before:page}small{font-size:8pt}p{margin:4px 0 8px}
+    .enun{text-align:justify}.asks{margin:2px 0 8px 18px;padding-left:6px}.asks li{margin-bottom:2px}.small{font-size:8.6pt;color:#444;margin:2px 0 6px}.pb{break-before:page}small{font-size:8pt}p{margin:4px 0 8px}
     .bar{position:fixed;top:0;left:0;right:0;background:#2f6b4f;color:#fff;padding:10px 16px;font-family:inherit;display:flex;gap:12px;align-items:center}
     .bar button{font:inherit;padding:6px 14px;border:0;border-radius:6px;background:#fff;color:#2f6b4f;font-weight:600;cursor:pointer}
     @media screen{body{max-width:820px;margin:0 auto;padding:64px 20px 30px}}@media print{.bar{display:none}}`;
