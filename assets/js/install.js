@@ -7,6 +7,7 @@
   'use strict';
   const EXT = window.PAGES_EXT = window.PAGES_EXT || {};
   const A = () => window.APP, L = (es, en) => A().L(es, en), $ = id => document.getElementById(id), fx = (x, d) => A().fx(x, d);
+  let SLD_OUT = null;   // destino alterno del diagrama (informe PDF)
   const BRK = [15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500, 600, 800, 1000, 1200];
   const EGC = [[15, '14'], [20, '12'], [60, '10'], [100, '8'], [200, '6'], [300, '4'], [400, '3'], [500, '2'], [600, '1'], [800, '1/0'], [1000, '2/0'], [1200, '3/0']];   // NEC 250.122
   const MM2 = { '14': 2.08, '12': 3.31, '10': 5.26, '8': 8.37, '6': 13.3, '4': 21.2, '3': 26.7, '2': 33.6, '1': 42.4, '1/0': 53.5, '2/0': 67.4, '3/0': 85, '4/0': 107, '250 kcmil': 127, '350 kcmil': 177, '500 kcmil': 253 };
@@ -170,6 +171,14 @@
   }
   EXT.memoHTML = c => memoHTML(c, design(c));
   EXT.brk = brk; EXT.exportableSVG = exportableSVG;
+  // piezas del informe del proyecto: memoria de cálculo y diagrama unifilar sin depender de la página Montaje
+  EXT.reportParts = c => {
+    if (!c || c.farm) return null;
+    const d = design(c), box = document.createElement('div');
+    SLD_OUT = box; try { drawSLD(c, d); } finally { SLD_OUT = null; }
+    const sv = box.querySelector('svg');
+    return { d, memo: memoHTML(c, d), sld: sv ? exportableSVG(sv) : '' };
+  };
   EXT.sldSVG = () => { const sv = document.querySelector('#sld2 svg'); return sv ? exportableSVG(sv) : null; };
   // SVG autónomo: resuelve las variables CSS y agrega fondo blanco
   function exportableSVG(sv) {
@@ -311,7 +320,7 @@
     h += T(772, 626, L('Sin escala · valores de diseño', 'Not to scale · design values'), { a: 'start', s: 12, c: 'var(--muted)' });
     h += T(772, 646, 'simuladorfotovoltaico.online', { a: 'start', s: 11.5, c: 'var(--muted)' });
     h += '</svg>';
-    $('sld2').innerHTML = h;
+    (SLD_OUT || $('sld2')).innerHTML = h;
   }
 
   /* ---------- Diagrama unifilar del sistema híbrido (SVG) ---------- */
@@ -350,7 +359,7 @@
     h += T(520, yg + 20, L(`Tierra de equipos (EGC) en todos los circuitos${d.bat ? ` · baterías ${d.bat.egc} AWG` : ''} · unión de marcos, estructura y gabinetes`, `Equipment grounding (EGC) on all circuits${d.bat ? ` · batteries ${d.bat.egc} AWG` : ''} · frame, racking and enclosure bonding`), { s: 11.5, c: 'var(--s3)' }) + T(1028, yg + 47, `GEC ${d.gec} AWG · 2 × 5/8" × 8'`, { s: 10.5, c: 'var(--s3)', w: 600 });
     h += `<g transform="translate(150,${yg + 52})"><line x1="0" y1="0" x2="34" y2="0" stroke="var(--s3)" stroke-width="1.6" stroke-dasharray="6 4"/>` + T(42, 4, L('Tierra de equipos (EGC)', 'Equipment grounding (EGC)'), { a: 'start', s: 11, c: 'var(--muted)' }) + `<line x1="260" y1="0" x2="294" y2="0" stroke="var(--s3)" stroke-width="2.4"/>` + T(302, 4, L('Conductor del electrodo (GEC)', 'Grounding electrode conductor (GEC)'), { a: 'start', s: 11, c: 'var(--muted)' }) + '</g>';
     h += '</svg>';
-    $('sld2').innerHTML = h;
+    (SLD_OUT || $('sld2')).innerHTML = h;
   }
 
   /* ---------- Montaje 3D ---------- */

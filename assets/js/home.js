@@ -294,7 +294,7 @@
           </details>`}
         </div>
 
-        <div class="card"><h3>${L('Instalación y normativa', 'Installation and regulations')}</h3><div id="hLaw"></div><div class="btns" style="margin-top:14px"><button class="btn pri" id="hMountGo">${L('Ver montaje 3D y diagrama unifilar →', 'See 3D installation and single-line diagram →')}</button><button class="btn" id="hLawGo">${L('Normativa y equipos →', 'Regulations and equipment →')}</button></div></div>
+        <div class="card"><h3>${L('Instalación y normativa', 'Installation and regulations')}</h3><div id="hLaw"></div><div class="btns" style="margin-top:14px"><button class="btn" id="hReport">${L('Informe del proyecto (PDF)', 'Project report (PDF)')}</button><button class="btn pri" id="hMountGo">${L('Ver montaje 3D y diagrama unifilar →', 'See 3D installation and single-line diagram →')}</button><button class="btn" id="hLawGo">${L('Normativa y equipos →', 'Regulations and equipment →')}</button></div></div>
       </div>
       <div id="hFin" style="margin-top:24px"></div>
       <div class="card" style="margin-top:24px"><div class="chead"><div><h3>${L('¿Quieres ver el detalle técnico?', 'Want the technical detail?')}</h3><p class="sub">${L('Lleva este diseño al simulador completo: curvas, sombras, MPPT, baterías, red eléctrica y simulación anual.', 'Take this design to the full simulator: curves, shading, MPPT, batteries, power grid and annual simulation.')}</p></div><div class="btns"><button class="btn" id="hGrid">${L('Red, armónicos y motores →', 'Grid, harmonics and motors →')}</button><button class="btn pri" id="hGo">${L('Abrir simulación detallada →', 'Open detailed simulation →')}</button></div></div>
@@ -367,6 +367,7 @@
     $('hGrid').onclick = () => A().go('grid');
     $('hLawGo').onclick = () => A().go('install');
     $('hMountGo').onclick = () => A().go('mount');
+    $('hReport').onclick = () => EXT.projectReport && EXT.projectReport();
   }
   // Ubicación propia: se usa solo en el navegador; el clima viene de la ciudad con datos más cercana
   function setLoc(lat, lon) {
