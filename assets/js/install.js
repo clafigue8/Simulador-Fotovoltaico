@@ -356,7 +356,7 @@
   /* ---------- Montaje 3D ---------- */
   function init3d(c, d) {
     const el = $('inst3d'); if (!el) return;
-    if (!window.THREE || !window.SCENE3D) return;
+    if (!window.THREE || !window.SCENE3D) { if (window.load3D && !el.dataset.wait) { el.dataset.wait = '1'; window.load3D().then(() => { delete el.dataset.wait; init3d(c, d); }).catch(() => { delete el.dataset.wait; }); } return; }
     try { if (sc3) sc3.dispose(); sc3 = window.SCENE3D.createInstall(el); sc3.build(c, d, labels(c, d)); }
     catch (e) { el.innerHTML = `<p class="note" style="padding:20px">${L('Tu navegador no admite WebGL para la vista 3D.', 'Your browser does not support WebGL for the 3D view.')}</p>`; }
   }

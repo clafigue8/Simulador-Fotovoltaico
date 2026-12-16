@@ -8,9 +8,10 @@
   function create(container) {
     const THREE = T();
     if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const small = Math.min(screen.width || 9999, screen.height || 9999) < 768;
+    const renderer = new THREE.WebGLRenderer({ antialias: !small, alpha: false, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2));
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = small ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
     container.appendChild(renderer.domElement);
@@ -22,7 +23,7 @@
 
     const hemi = new THREE.HemisphereLight(0xdfeeff, 0x6b7a4a, 0.55); scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xfff2d9, 1.6); sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+    sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
     scene.add(sun); scene.add(sun.target);
     const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(3.2, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffd76a }));
     scene.add(sunDisc);

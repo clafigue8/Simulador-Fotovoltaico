@@ -237,7 +237,7 @@
     $('p-home').innerHTML = `
       <h2 class="sr-only">${L('Diseño rápido de un sistema solar', 'Quick solar system design')}</h2>
       <div class="hero">
-        <div class="hero3d card" id="h3d"><div id="h3dc" class="c3d"></div>
+        <div class="hero3d card" id="h3d"><div id="h3dc" class="c3d poster"></div>
           <div class="hud" id="hud"></div>
           <div class="hctl"><button class="btn pri sm" id="hPlay">▶</button><input type="range" id="hHour" min="0" max="24" step="0.05" value="${HOME.hour}" aria-label="${L('Hora del día', 'Time of day')}">${HOME.wx === 'real' ? `<input class="inp" type="date" id="hDate" value="${HOME.date}" min="1940-01-01" max="${addDays(todayHN(), 15)}" style="width:150px;font-family:var(--sans)" aria-label="${L('Fecha', 'Date')}">` : `<select class="inp" id="hMonth" aria-label="${L('Mes', 'Month')}" style="width:120px;font-family:var(--sans)">${L('Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre', 'January February March April May June July August September October November December').split(' ').map((n, i) => `<option value="${i}" ${i === HOME.month ? 'selected' : ''}>${n}</option>`).join('')}</select><select class="inp" id="hDay" style="width:${'72px'};font-family:var(--sans)" aria-label="${L('Día del mes', 'Day of month')}">${Array.from({ length: [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][HOME.month] }, (_, k) => `<option value="${k + 1}" ${k + 1 === HOME.day ? 'selected' : ''}>${k + 1}</option>`).join('')}</select>`}</div>
           <div class="hwx"><div class="seg"><button data-wx="tmy" class="${HOME.wx === 'tmy' ? 'on' : ''}">${L('Año típico', 'Typical year')}</button><button data-wx="real" class="${HOME.wx === 'real' ? 'on' : ''}">${L('Clima real', 'Real weather')}</button></div>${HOME.wx === 'real' ? `<button class="btn sm" id="hNow">${L('Ahora', 'Now')}</button>` : ''}<p class="note" id="hWxNote">${HOME.wx === 'real' ? L('Consultando el clima real…', 'Fetching real weather…') : L('Clima de un año meteorológico típico (PVGIS), no el de una fecha concreta.', 'Weather of a typical meteorological year (PVGIS), not of a specific date.')}</p></div>
@@ -459,6 +459,15 @@
   /* ---------- 3D ---------- */
   function init3d() {
     const el = $('h3dc'); if (!el) return;
+    // la vista 3D se carga cuando aparece en pantalla; una sola espera aunque la portada se redibuje
+    if (!window.SCENE3D) {
+      el.classList.add('poster');
+      if (init3d.wait) return; init3d.wait = true;
+      window.onFirstInteraction(() => window.whenVisible($('h3dc'), () => window.load3D().then(() => { init3d.wait = false; init3d(); }).catch(() => { init3d.wait = false; const e2 = $('h3dc'); if (e2) e2.innerHTML = `<p class="note" style="padding:20px">${L('No se pudo cargar la vista 3D.', 'The 3D view could not be loaded.')}</p>`; })));
+      return;
+    }
+    el.classList.remove('poster');
+    if (scene && el.contains(scene.renderer ? scene.renderer.domElement : null)) return;
     if (!window.THREE || !window.THREE.OrbitControls) { el.innerHTML = `<p class="note" style="padding:20px">${L('No se pudo cargar la vista 3D.', 'The 3D view could not be loaded.')}</p>`; return; }
     try { if (scene) scene.dispose(); scene = window.SCENE3D.create(el); build3d(); sunUpdate(); scene.controls.autoRotate = false; if (HOME.wx === 'real') loadReal(); }
     catch (e) { el.innerHTML = `<p class="note" style="padding:20px">${L('Tu navegador no admite WebGL para la vista 3D.', 'Your browser does not support WebGL for the 3D view.')}</p>`; scene = null; }
