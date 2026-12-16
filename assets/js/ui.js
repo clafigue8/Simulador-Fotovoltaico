@@ -54,6 +54,7 @@
       S.modInfo = { name: L('Módulo personalizado', 'Custom module'), noct: S.customMod.noct, Ncell: N, A: S.customMod.A, custom: true };
       FIT = null;
     } else {
+      if (!window.MODULES[S.modId]) S.modId = 3;   // índice inválido: se vuelve al módulo por defecto en vez de dejar la página vacía
       const m = window.MODULES[S.modId];
       FIT = PV.fitModuleAuto(m);
       S.cell = { ...FIT.cell };
