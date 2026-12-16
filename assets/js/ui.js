@@ -667,6 +667,12 @@
           </div>
           <div class="card"><h3>${L('Pérdidas', 'Losses')}</h3>
             ${F(L('Suciedad', 'Soiling'), 'loss.soil', 0, 20, 0.5, '%')}${F(L('Mismatch y tolerancia', 'Mismatch & tolerance'), 'loss.mism', 0, 10, 0.5, '%')}${F(L('Degradación anual', 'Annual degradation'), 'loss.degr', 0, 3, 0.1, '%/' + L('año', 'yr'))}${F(L('Año de operación', 'Operating year'), 'loss.year', 1, 30, 1)}
+            <details class="mmcalc"><summary>${L('Calcular el mismatch desde la dispersión de los módulos', 'Compute mismatch from module spread')}</summary>
+              <p class="note">${L('Cada módulo del arreglo recibe una corriente distinta según la dispersión indicada y se calcula la curva completa del arreglo con sus diodos bypass. Se repite 40 veces y se compara con la suma de las potencias individuales. Una dispersión de 1 a 2 % es típica de módulos de la misma clase de potencia.', 'Each module gets a different current according to the given spread, and the full array curve is computed with its bypass diodes. This is repeated 40 times and compared with the sum of individual powers. A 1–2 % spread is typical for modules of the same power class.')}</p>
+              <div class="field"><label for="mmSig">${L('Dispersión de corriente entre módulos', 'Current spread between modules')} <span style="color:var(--muted)">(σ, %)</span></label><input id="mmSig" type="number" min="0.2" max="8" step="0.1" value="2"></div>
+              <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="mmRun">${L('Calcular', 'Compute')}</button><button class="btn pri" id="mmUse" disabled>${L('Usar este valor', 'Use this value')}</button></div>
+              <p id="mmOut" class="mmout" aria-live="polite"></p>
+            </details>
             ${Sw(L('Pérdidas por ángulo de incidencia (ASHRAE, b₀ = 0,05)', 'Incidence angle losses (ASHRAE, b₀ = 0.05)'), 'loss.iam')}
           </div>
         </div>
@@ -683,6 +689,20 @@
       if (p === 'site.src' && S.site.src === 'tmy' && S.site.city === 'custom') S.site.city = 'tgu';
       DAY = YEAR = null; loadTmy().then(() => { pageSite(); renderSummary(); });
     });
+    let mmVal = null;
+    $('mmRun').onclick = () => {
+      const sg = Math.min(8, Math.max(0.2, parseFloat($('mmSig').value) || 2)) / 100;
+      $('mmOut').textContent = L('Calculando…', 'Computing…'); $('mmUse').disabled = true;
+      setTimeout(() => {
+        try {
+          const r = SIM.mismatch(S, sg, 40);
+          mmVal = Math.round(r.p50 * 10) / 10;
+          $('mmOut').innerHTML = L(`Arreglo ${S.arr.Ns}S × ${S.arr.Np}P con σ = ${fx(sg * 100, 1)} %: pérdida mediana <b>${fx(r.p50, 2)} %</b>, promedio ${fx(r.mean, 2)} %, y en el 90 % de los casos no supera ${fx(r.p90, 2)} %.`, `Array ${S.arr.Ns}S × ${S.arr.Np}P with σ = ${fx(sg * 100, 1)} %: median loss <b>${fx(r.p50, 2)} %</b>, mean ${fx(r.mean, 2)} %, and in 90 % of cases it does not exceed ${fx(r.p90, 2)} %.`);
+          $('mmUse').disabled = false;
+        } catch (e) { $('mmOut').textContent = L('No se pudo calcular con el módulo actual.', 'Could not compute with the current module.'); }
+      }, 30);
+    };
+    $('mmUse').onclick = () => { if (mmVal == null) return; S.loss.mism = Math.max(0, Math.min(10, mmVal)); const el = $('f-loss.mism'); if (el) el.value = S.loss.mism; DAY = YEAR = null; renderSummary(); drawMonthly(); $('mmUse').disabled = true; $('mmOut').innerHTML += ' ' + L('Valor aplicado.', 'Value applied.'); };
     $('locDate').onchange = e => { if (e.target.value) { S.site.date = e.target.value; DAY = null; drawScene(); } };
     $('hour').oninput = e => { stopPlay(); curH = +e.target.value; drawScene(); };
     $('play').onclick = () => { if (anim) { stopPlay(); return; } if (curH >= 24) curH = 0; $('play').textContent = '❚❚ ' + L('Pausar', 'Pause'); anim = requestAnimationFrame(playStep); };

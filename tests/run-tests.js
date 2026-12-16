@@ -104,6 +104,10 @@ SOLAR.loadTMY('tgu').then(tmy => {
     dz: 5, L: 130, D: 50, C: 150, kmen: 10, hFil: 3, hVen: 8, hDis: 3, pres: 10, etaB: 0.6, etaM: 0.86, etaV: 0.96 };
   const pr = PUMP.design(pd, Array(12).fill({ et0: 4.6 }));
   T('Bombeo: P = ρ·g·Q·H y energía = potencia × tiempo', Math.abs(pr.Phid - 9810 * 6 / 3600 * pr.H) < 1e-6 && Math.abs(pr.E - pr.Pel * pr.V / 6) < 1e-6 && pr.hp === 1.5, `H ${pr.H.toFixed(1)} m · ${pr.Pel.toFixed(0)} W · ${pr.hp} HP`);
+  // Mismatch por dispersión entre módulos (Monte Carlo)
+  { const Sx = (Ns, Np) => ({ cell: f.cell, mod: { rows: m.rows, cols: m.cols, groups: m.groups }, arr: { Ns, Np, block: false }, model: { bishop: { on: true, a: 2e-3, m: 3, Vbr: -15 }, schottky: true }, bp: null });
+    const r1 = SIM.mismatch(Sx(1, 1), 0.02, 20), rA = SIM.mismatch(Sx(6, 2), 0.01, 30), rB = SIM.mismatch(Sx(6, 2), 0.03, 30);
+    T('Mismatch: nulo con un módulo y creciente con la dispersión (0 a 3 %)', r1.p50 < 0.01 && rA.mean < rB.mean && rB.mean > 0 && rB.mean < 3, `1 módulo ${r1.p50.toFixed(3)} % · 6S×2P σ 1 %: ${rA.mean.toFixed(2)} % · σ 3 %: ${rB.mean.toFixed(2)} %`); }
   // salida
   console.log(out.map(([a, b, c]) => `${a}\t${b}\t${c}`).join('\n'));
   const pass = out.filter(x => x[0] === 'PASA').length;

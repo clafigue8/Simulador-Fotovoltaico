@@ -173,5 +173,37 @@
     for (const k in E.L) E.L[k] += (r.loss[k] || 0) * dt;
   }
 
-  G.SIM = { arrayCfg, mapCells, components, step, weatherAt, curveFor, simDay, simYear };
+
+  /* ---------- Desajuste por dispersión entre módulos (Monte Carlo) ----------
+     Cada módulo recibe un factor de corriente f ~ N(1, σ) (truncado a ±3σ),
+     aplicado como irradiancia equivalente 1000·f W/m² a 25 °C. La pérdida es
+     1 − P_arreglo / Σ P_módulo, con P_arreglo de la curva completa del arreglo
+     (diodos bypass incluidos) y P_módulo del máximo individual de cada módulo. */
+  function mismatch(S, sigma, trials = 40, seed = 7) {
+    let x = seed >>> 0;
+    const rnd = () => { x = (x * 1664525 + 1013904223) >>> 0; return (x + 0.5) / 4294967296; };
+    const gauss = () => { let u; do u = Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd()); while (Math.abs(u) > 3); return u; };
+    const { Ns, Np } = S.arr, N = S.mod.rows * S.mod.cols;
+    const full = (v) => Array.from({ length: Np }, () => Array.from({ length: Ns }, () => new Array(N).fill(v)));
+    const bpAll = Array.from({ length: Np }, () => Array.from({ length: Ns }, () => new Array(S.mod.groups).fill(true)));
+    const base = { ...arrayCfg(S, null, full(25)), bp: S.bp && S.bp.length === Np ? S.bp : bpAll };
+    const one = { ...base, Ns: 1, Np: 1, bp: [[base.bp[0][0]]], block: { ...base.block, on: false } };
+    const fmin = 1 - 3 * sigma, fmax = 1 + 3 * sigma, K = 25, tab = [];
+    for (let k = 0; k < K; k++) {
+      const f = fmin + (fmax - fmin) * k / (K - 1);
+      tab.push(PV.metrics(PV.arrayCurve({ ...one, Gc: [[new Array(N).fill(1000 * f)]], Tc: [[new Array(N).fill(25)]] }, { NI: 160 })).Pmp);
+    }
+    const pmod = f => { const u = (f - fmin) / (fmax - fmin) * (K - 1), j = Math.min(K - 2, Math.max(0, Math.floor(u))); return tab[j] + (tab[j + 1] - tab[j]) * (u - j); };
+    const out = [];
+    for (let t = 0; t < trials; t++) {
+      let sum = 0;
+      const Gc = Array.from({ length: Np }, () => Array.from({ length: Ns }, () => { const f = 1 + sigma * gauss(); sum += pmod(f); return new Array(N).fill(1000 * f); }));
+      const P = PV.metrics(PV.arrayCurve({ ...base, Gc }, { NI: 160, NV: 400 })).Pmp;
+      out.push(Math.max(0, 1 - P / sum) * 100);
+    }
+    out.sort((a, b) => a - b);
+    const q = p => out[Math.min(out.length - 1, Math.floor(p * out.length))];
+    return { mean: out.reduce((a, b) => a + b, 0) / out.length, p50: q(0.5), p90: q(0.9), n: out.length };
+  }
+  G.SIM = { mismatch, arrayCfg, mapCells, components, step, weatherAt, curveFor, simDay, simYear };
 })(typeof window !== 'undefined' ? window : globalThis);
