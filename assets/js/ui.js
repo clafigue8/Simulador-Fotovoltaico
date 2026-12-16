@@ -651,7 +651,7 @@
     const cityOpts = Object.entries(CITIES).map(([k, v]) => [k, k === 'custom' ? L(v.name, v.nameEn) : v.name]);
     $('p-site').innerHTML = `
       <div class="intro"><h2>${L('Sitio, recurso solar y clima', 'Site, solar resource and weather')}</h2><p>${L('Datos horarios reales del año meteorológico típico (TMY) de PVGIS para seis lugares de Honduras, o un modelo de cielo despejado para cualquier sitio.', 'Real hourly typical meteorological year (TMY) data from PVGIS for six Honduran locations, or a clear-sky model for any site.')}</p></div>
-      <div class="grid g-side">
+      <div class="grid g-side site-grid">
         <div class="stack">
           <div class="card"><h3>${L('Ubicación y datos', 'Location and data')}</h3>
             ${Sel(L('Ciudad', 'City'), 'site.city', cityOpts)}
