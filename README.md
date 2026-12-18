@@ -94,4 +94,4 @@ No installation needed: open the link. To use it offline, download the whole rep
 
 ## Licencia
 
-© 2026 Los autores del Simulador de Sistemas Fotovoltaicos. **Todos los derechos reservados.** El código se muestra solo como referencia: no se permite copiarlo, modificarlo ni redistribuirlo sin autorización escrita de los autores. Ver [LICENSE](LICENSE).
+© 2026 Claudia I. Figueroa, autora del Simulador de Sistemas Fotovoltaicos. **Todos los derechos reservados.** El código se muestra solo como referencia: no se permite copiarlo, modificarlo ni redistribuirlo sin autorización escrita de la autora. Ver [LICENSE](LICENSE).
