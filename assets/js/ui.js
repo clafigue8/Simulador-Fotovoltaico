@@ -233,9 +233,25 @@
     ['bat', 'Baterías', 'Batteries'], ['conv', 'Conversión y distribución', 'Conversion & distribution'], ['grid', 'Red eléctrica', 'Power grid'],
     ['sim', 'Simulación', 'Simulation'], ['about', 'Metodología', 'Methodology'], ['install', 'Normativa y equipos', 'Regulations & equipment'], ['opinion', 'Opiniones y sugerencias', 'Feedback & suggestions']
   ];
+  // Modos de uso: cada uno muestra las secciones que necesita ese tipo de usuario
+  const MODES = {
+    learn: { es: 'Aprendizaje', en: 'Learning', tabs: ['home', 'iv', 'gen', 'site', 'sim', 'about', 'opinion'] },
+    design: { es: 'Diseño', en: 'Design', tabs: ['home', 'site', 'gen', 'bat', 'conv', 'grid', 'sim', 'mount', 'opinion'] },
+    eng: { es: 'Ingeniería', en: 'Engineering', tabs: TABS.map(t => t[0]) }
+  };
+  let MODE = 'eng';
+  try { const u = new URLSearchParams(location.search).get('modo'), v = u || localStorage.getItem('sfv-modo'); if (MODES[v]) MODE = v; } catch (e) { }
+  function setMode(m) {
+    if (!MODES[m] || m === MODE) return;
+    MODE = m; try { localStorage.setItem('sfv-modo', m); } catch (e) { }
+    if (!MODES[m].tabs.includes(S.tab)) S.tab = 'home';
+    renderTabs(); renderPage();
+  }
   function renderTabs() {
-    const hidden = (window.SITECFG && window.SITECFG.data.ocultas) || [];
-    $('tabs').innerHTML = TABS.filter(([k]) => k === 'home' || !hidden.includes(k)).map(([k, es, en], i) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}"><span class="n">${i + 1}</span>${L(es, en)}</button>`).join('');
+    const hidden = (window.SITECFG && window.SITECFG.data.ocultas) || [], inMode = MODES[MODE].tabs;
+    const sel = `<label class="modesel"><span>${L('Modo', 'Mode')}</span><select id="modeSel" aria-label="${L('Modo de uso', 'Usage mode')}">${Object.entries(MODES).map(([k, m]) => `<option value="${k}" ${k === MODE ? 'selected' : ''}>${L(m.es, m.en)}</option>`).join('')}</select></label>`;
+    $('tabs').innerHTML = sel + TABS.filter(([k]) => k === 'home' || (!hidden.includes(k) && (inMode.includes(k) || k === S.tab))).map(([k, es, en], i) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}"><span class="n">${i + 1}</span>${L(es, en)}</button>`).join('');
+    $('modeSel').onchange = e => setMode(e.target.value);
     $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => go(b.dataset.tab));
     const cur = TABS.find(t => t[0] === S.tab); if ($('curTab') && cur) $('curTab').textContent = L(cur[1], cur[2]);
     document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + S.tab));
@@ -307,6 +323,7 @@
       btn.title = L('Ver detalle', 'Show details'); btn.setAttribute('aria-expanded', 'false');
       el.parentNode.insertBefore(wrap, el); wrap.appendChild(btn); wrap.appendChild(el);
       btn.onclick = () => { const o = wrap.classList.toggle('open'); btn.setAttribute('aria-expanded', o); };
+      if (MODE === 'learn' && !bad) { wrap.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); }
     });
   }
   new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) tipify(n.parentNode || n); }).observe(document.getElementById('main'), { childList: true, subtree: true });
