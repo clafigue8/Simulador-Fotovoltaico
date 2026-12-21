@@ -39,7 +39,7 @@ Simulador interactivo de un sistema fotovoltaico aislado, desde la celda hasta e
 
 **Generador fotovoltaico**
 - **Módulos comerciales reales** (Kyocera, Renogy, Canadian Solar, LONGi, Trina) con datos de hoja técnica de la base de datos CEC, o un módulo personalizado.
-- **Ajuste automático de parámetros** (R<sub>s</sub>, R<sub>sh</sub>, n) a partir de la hoja técnica (método de Villalva) y **validación**: error menor a 0,4 % en P<sub>max</sub>, V<sub>mp</sub>, I<sub>mp</sub>, V<sub>oc</sub> e I<sub>sc</sub>.
+- **Ajuste automático de parámetros** (R<sub>s</sub>, R<sub>sh</sub>, n) a partir de la hoja técnica (método de Villalva) y **validación**: error menor a 0.4 % en P<sub>max</sub>, V<sub>mp</sub>, I<sub>mp</sub>, V<sub>oc</sub> e I<sub>sc</sub>.
 - **Modelo de un diodo con ruptura en inversa de Bishop**: muestra el voltaje inverso y la potencia que disipa una celda sombreada (punto caliente).
 - Arreglo en serie y paralelo, **sombras celda por celda**, diodos bypass Schottky y diodo de bloqueo.
 

@@ -40,7 +40,7 @@
   /* ---------- Dimensionamiento eléctrico (criterios NEC 690 / 705 / 250) ---------- */
   function design(c) {
     const m = c.m, inv = c.inv, micro = inv.type === 'micro', ph3 = inv.ph === 3;
-    const Isc = m.Isc, I156 = 1.56 * Isc;                                // NEC 690.8: 1,25 × 1,25 × Isc
+    const Isc = m.Isc, I156 = 1.56 * Isc;                                // NEC 690.8: 1.25 × 1.25 × Isc
     const s = c.strings || { s: c.perInv, ns: 1, VocC: (m.Voc + m.bV * (c.Tmin - 27)) * c.perInv };
     const VocMax = micro ? m.Voc + m.bV * (c.Tmin - 27) : s.VocC;
     const strPar = micro ? 0 : s.ns;
@@ -81,10 +81,10 @@
   function brands() {
     return {
       panels: [
-        ['AIKO', L('Neostar / Z Series (ABC, 54 celdas)', 'Neostar / Z Series (ABC, 54 cells)'), L('hasta ≈ 500 W · 25,0 %', 'up to ≈ 500 W · 25.0 %')],
-        ['Trina Solar', 'Vertex S+ G3', L('hasta ≈ 515 W · 24,7 %', 'up to ≈ 515 W · 24.7 %')],
-        ['LONGi', 'Hi‑MO X10 (HPBC 2.0)', L('≈ 495–500 W · 24,3–24,5 %', '≈ 495–500 W · 24.3–24.5 %')],
-        ['JinkoSolar', 'Tiger Neo 3.0 (N‑type TOPCon)', L('≈ 490–520 W · 24,0–24,5 %', '≈ 490–520 W · 24.0–24.5 %')],
+        ['AIKO', L('Neostar / Z Series (ABC, 54 celdas)', 'Neostar / Z Series (ABC, 54 cells)'), L('hasta ≈ 500 W · 25.0 %', 'up to ≈ 500 W · 25.0 %')],
+        ['Trina Solar', 'Vertex S+ G3', L('hasta ≈ 515 W · 24.7 %', 'up to ≈ 515 W · 24.7 %')],
+        ['LONGi', 'Hi‑MO X10 (HPBC 2.0)', L('≈ 495–500 W · 24.3–24.5 %', '≈ 495–500 W · 24.3–24.5 %')],
+        ['JinkoSolar', 'Tiger Neo 3.0 (N‑type TOPCon)', L('≈ 490–520 W · 24.0–24.5 %', '≈ 490–520 W · 24.0–24.5 %')],
         ['JA Solar · Canadian Solar', 'DeepBlue · TOPBiHiKu', L('también son fabricantes de primer nivel; consulta la ficha vigente', 'also tier‑1 manufacturers; check the current datasheet')]
       ],
       bos: [
@@ -95,7 +95,7 @@
         [L('Protección contra sobretensiones', 'Surge protection'), L('DPS tipo 2 en CC (IEC 61643‑31) y tipo 1 o 2 en CA (UL 1449 / IEC 61643‑11), con MCOV según la tensión fase‑neutro (150 V en 120/240 V)', 'Type 2 SPD on DC (IEC 61643‑31) and type 1 or 2 on AC (UL 1449 / IEC 61643‑11), with MCOV per line‑neutral voltage (150 V on 120/240 V)'), 'DEHN, Phoenix Contact, Citel, OBO'],
         [L('Interruptor CA y diferencial', 'AC breaker and RCD'), L('Termomagnético para la salida del inversor; diferencial tipo A o B según el inversor', 'Thermal-magnetic breaker for the inverter output; type A or B RCD per inverter'), 'Schneider Electric, ABB, Siemens, Eaton'],
         [L('Cable CA', 'AC cable'), L('THHN/THWN‑2 en tubería (conduit) EMT o PVC', 'THHN/THWN‑2 in EMT or PVC conduit'), 'Phelps Dodge, Viakon, Southwire'],
-        [L('Puesta a tierra', 'Grounding'), L('Dos varillas copperweld de 5/8" × 8 pies separadas al menos 1,8 m, conductor de electrodo 6 AWG de cobre desnudo y unión equipotencial de marcos y estructura, conectado a la tierra existente de la casa', 'Two 5/8" × 8 ft copper-clad rods at least 6 ft apart, 6 AWG bare copper electrode conductor and bonding of frames and racking, tied to the existing building ground'), 'Erico (nVent), Galvan'],
+        [L('Puesta a tierra', 'Grounding'), L('Dos varillas copperweld de 5/8" × 8 pies separadas al menos 1.8 m, conductor de electrodo 6 AWG de cobre desnudo y unión equipotencial de marcos y estructura, conectado a la tierra existente de la casa', 'Two 5/8" × 8 ft copper-clad rods at least 6 ft apart, 6 AWG bare copper electrode conductor and bonding of frames and racking, tied to the existing building ground'), 'Erico (nVent), Galvan'],
         [L('Estructura', 'Racking'), L('Aluminio anodizado y tornillería de acero inoxidable', 'Anodized aluminum and stainless-steel hardware'), 'K2 Systems, IronRidge, Unirac, Schletter'],
         [L('Monitoreo y medición', 'Monitoring and metering'), L('Monitoreo del inversor por Wi‑Fi; medidor bidireccional instalado según el RLGIE, Art. 50', 'Inverter Wi‑Fi monitoring; bidirectional meter installed per RLGIE, Art. 50'), L('del fabricante del inversor; medidor: la distribuidora', 'inverter manufacturer; meter: the utility')]
       ]
@@ -200,7 +200,7 @@
           <tr class="envrow"><td>${L('Condiciones de instalación', 'Installation conditions')}</td><td><span class="busin">${L('T ambiente de diseño', 'Design ambient T')} <input class="inp" type="number" id="envTa" value="${d.TaBase}" min="10" max="60" step="1"> °C ${ENV.Ta == null ? `<small>(${L('máx. horaria del año típico', 'hourly max of typical year')})</small>` : ''}</span>${d.micro ? '' : ` · <label class="busin"><input type="checkbox" id="envRoof" ${ENV.roof ? 'checked' : ''}> ${L('tubería CC al sol a < 23 mm del techo (+33 °C, 310.15(B)(2))', 'DC raceway in sun < 23 mm above roof (+33 °C, 310.15(B)(2))')}</label> · <span class="busin">${L('conductores CC en la tubería', 'DC conductors in raceway')} <input class="inp" type="number" id="envN" value="${d.nDC}" min="1" max="60" step="1"></span>`}<br><small>${L('Factores de la tabla 310.15(B)(1)(1) y 310.15(C)(1) del NEC 2023 (referencia de diseño; en Honduras verificar el código adoptado). Cobre, aislamiento de 90 °C y terminales de 75 °C.', 'Factors from NEC 2023 tables 310.15(B)(1)(1) and 310.15(C)(1) (design reference; in Honduras check the adopted code). Copper, 90 °C insulation, 75 °C terminals.')}</small></td></tr>
           ${d.micro ? `<tr><td>${L('Circuitos de microinversores', 'Microinverter branch circuits')}</td><td>${d.branch.n} × ${L('hasta', 'up to')} ${d.branch.per} ${L('micros por circuito de 20 A', 'micros per 20 A circuit')}</td></tr>` : `<tr><td>${L('Strings', 'Strings')}</td><td>${c.nInv} ${L('inversor(es)', 'inverter(s)')} × ${d.s.ns} × ${d.s.s} ${L('paneles', 'panels')}</td></tr>
           <tr><td>${L('Voltaje máximo del string (frío)', 'Maximum string voltage (cold)')}</td><td>${fx(d.VocMax, 0)} V ${L('≤', '≤')} ${fx(inv.Vdcmax, 0)} V</td></tr>
-          <tr><td>${L('Corriente de diseño CC (1,56 × I<sub>sc</sub>)', 'DC design current (1.56 × I<sub>sc</sub>)')}</td><td>${fx(d.I156, 1)} A</td></tr>
+          <tr><td>${L('Corriente de diseño CC (1.56 × I<sub>sc</sub>)', 'DC design current (1.56 × I<sub>sc</sub>)')}</td><td>${fx(d.I156, 1)} A</td></tr>
           <tr><td>${L('Cable solar CC (por string)', 'DC solar cable (per string)')}</td><td>${d.dcAwg} AWG (${MM2[d.dcAwg]} mm²) PV Wire / H1Z2Z2‑K · I<sub>máx</sub> = 1.25 × I<sub>sc</sub> = ${fx(1.25 * d.Isc, 2)} A <small>(NEC 690.8(A)(1))</small><br>${condMemo(d.condDC)}</td></tr>
           <tr><td>${L('Fusibles de string', 'String fuses')}</td><td>${d.fuse ? `gPV ${d.fuse} A, 1000 V · <small>${L('verificar que no supere el fusible máximo en serie del módulo (dato de la ficha, no disponible en la base)', 'check it does not exceed the module max series fuse (datasheet value, not in the database)')}</small>` : L('No requeridos (menos de 3 strings en paralelo)', 'Not required (fewer than 3 parallel strings)')}</td></tr>
           <tr><td>${L('Seccionador CC', 'DC isolator')}</td><td>≥ ${fx(d.dcIso.V, 0)} V · ≥ ${d.dcIso.I} A</td></tr>
@@ -216,7 +216,7 @@
           ${d.micro || d.ocpd !== d.mainOcpd ? `<tr><td>${L('Coordinación de protecciones', 'Protection coordination')}</td><td>${L(`${d.ocpd} A (salida) y ${d.mainOcpd} A (tablero) en serie: la corriente de los inversores está limitada a ${fx(d.IacTot, 1)} A y una falla desde la red pasa por el de ${d.mainOcpd} A. El de ${d.ocpd} A actúa como seccionador visible.`, `${d.ocpd} A (output) and ${d.mainOcpd} A (panelboard) in series: inverter current is limited to ${fx(d.IacTot, 1)} A and a grid-fed fault passes through the ${d.mainOcpd} A breaker. The ${d.ocpd} A breaker acts as a visible disconnect.`)} <small>(NEC 240.21, 705.30)</small></td></tr>` : ''}
           <tr><td>${L('Regla del 120 % de la barra', '120 % busbar rule')}</td><td><span class="busin">${L('Barra', 'Busbar')} <input class="inp" type="number" id="busBar" value="${BUS.bar}" min="40" max="1200" step="5"> A · ${L('principal', 'main')} <input class="inp" type="number" id="busMain" value="${BUS.main}" min="15" max="1200" step="5"> A</span> → ${d.mainOcpd} + ${BUS.main} = ${d.mainOcpd + BUS.main} A ${d.mainOcpd + BUS.main <= 1.2 * BUS.bar ? `≤ ${fx(1.2 * BUS.bar, 0)} A <span class="badge ok">${L('cumple', 'complies')}</span>` : `> ${fx(1.2 * BUS.bar, 0)} A <span class="badge bad">${L('no cumple', 'does not comply')}</span>`} · ${L('interruptor FV en el extremo opuesto al principal', 'PV breaker at the opposite end from the main')} <small>(NEC 705.12(B)(3)(2))</small></td></tr>
           <tr><td>${L('DPS CA', 'AC SPD')}</td><td>${L('<b>Ubicación: tablero principal / acometida</b> (obligatorio en viviendas, NEC 230.67); un segundo DPS junto a la protección CA solo si el tramo es largo (> 10 m, IEC 60364‑7‑712)', '<b>Location: main panelboard / service</b> (required for dwellings, NEC 230.67); a second SPD by the AC protection only for long runs (> 10 m, IEC 60364‑7‑712)')} · ${L('Tipo 1 o 2, listado UL 1449', 'Type 1 or 2, UL 1449 listed')} · MCOV ≥ ${d.SPDac.ln} V ${L('fase‑neutro', 'line‑neutral')} (${L('o', 'or')} ≥ ${d.SPDac.ll} V ${L('fase‑fase', 'line‑line')}) · ${d.SPDac.sys} <small>(NEC 230.67, 242)</small></td></tr>
-          <tr><td>${L('Puesta a tierra: electrodos', 'Grounding: electrodes')}</td><td>${L('2 varillas 5/8" × 8 pies separadas ≥ 1,8 m (o 1 varilla con ≤ 25 Ω medidos), unidas al sistema de electrodos de la acometida existente', '2 × 5/8" × 8 ft rods spaced ≥ 6 ft (or 1 rod measuring ≤ 25 Ω), bonded to the existing service grounding electrode system')} <small>(NEC 250.52, 250.53(A)(2), 250.50, 690.47)</small></td></tr>
+          <tr><td>${L('Puesta a tierra: electrodos', 'Grounding: electrodes')}</td><td>${L('2 varillas 5/8" × 8 pies separadas ≥ 1.8 m (o 1 varilla con ≤ 25 Ω medidos), unidas al sistema de electrodos de la acometida existente', '2 × 5/8" × 8 ft rods spaced ≥ 6 ft (or 1 rod measuring ≤ 25 Ω), bonded to the existing service grounding electrode system')} <small>(NEC 250.52, 250.53(A)(2), 250.50, 690.47)</small></td></tr>
           <tr><td>${L('Conductor del electrodo (GEC)', 'Grounding electrode conductor (GEC)')}</td><td>${d.gec} AWG Cu ${L('desnudo', 'bare')} (${L('8 AWG solo dentro de tubería', '8 AWG only in conduit')}) <small>(NEC 250.66(A), 250.64(B))</small></td></tr>
           <tr><td>${L('Tierra de equipos (EGC)', 'Equipment grounding (EGC)')}</td><td>${d.egcAc} AWG ${L(`en el circuito de ${d.ocpd} A`, `on the ${d.ocpd} A circuit`)} · ${d.egcMain} AWG ${L(`en el de ${d.mainOcpd} A`, `on the ${d.mainOcpd} A one`)} · ${L('unión de marcos y estructura', 'bonding of frames and racking')} <small>(NEC 250.122, 690.43)</small></td></tr>
           ${d.micro ? `<tr><td>${L('Apagado rápido', 'Rapid shutdown')}</td><td>${L('Cumplido por los microinversores (verificar el listado del modelo); placa de apagado rápido en la acometida', 'Met by the microinverters (check the model listing); rapid shutdown label at the service')} <small>(NEC 690.12, 690.56(C))</small></td></tr>` : `<tr><td>${L('Apagado rápido', 'Rapid shutdown')}</td><td>${L('Requerido en techos: optimizadores o dispositivos MLPE listados, o inversor con función certificada', 'Required on roofs: listed optimizers or MLPE devices, or inverter with certified function')} <small>(NEC 690.12)</small></td></tr>`}
@@ -381,7 +381,7 @@
       ac: `${L('Protección CA de baja tensión', 'Low-voltage AC protection')}`,
       panel: L('Centro de transformación BT/MT', 'LV/MV transformer station'),
       meter: L('Medición en media tensión', 'Medium-voltage metering'),
-      grid: L('Red ENEE (34,5 kV)', 'ENEE grid (34.5 kV)'),
+      grid: L('Red ENEE (34.5 kV)', 'ENEE grid (34.5 kV)'),
       ground: L('Malla de tierra', 'Grounding grid'), micro: false };
     return { ...geo,
       panels: `${c.n} × ${short(c.m.name)} · ${fx(c.kWp, 1)} kWp`,

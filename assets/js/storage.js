@@ -140,7 +140,7 @@
   ];
   // Victron BlueSolar PWM-Light: 5–30 A, 12/24 V; máx. voltaje solar 28 V (12 V) / 55 V (24 V)
   const PWM = { I: [5, 10, 20, 30], vmax: { 12: 28, 24: 55 } };
-  // Consignas por defecto de Victron (plomo-ácido, por cada 12 V): absorción 14,4 V, flotación 13,8 V, −16 mV/°C
+  // Consignas por defecto de Victron (plomo-ácido, por cada 12 V): absorción 14.4 V, flotación 13.8 V, −16 mV/°C
   let CC = { key: '', sim: null, busy: false }, CCT = { tmin: null, tmax: null };
   function arrayAt(S, G, Tc) {
     const Gm = S.G.map(st => st.map(m => m.map(() => G))), Tm = S.G.map(st => st.map(m => m.map(() => Tc)));

@@ -562,7 +562,7 @@
           <div class="card"><h3>${L('Opciones del modelo', 'Model options')}</h3>
             ${Sw(L('Ruptura en inversa (modelo de Bishop)', 'Reverse breakdown (Bishop model)'), 'model.bishop.on', L('Limita el voltaje inverso de la celda sombreada', 'Limits the reverse voltage of a shaded cell'))}
             ${S.model.bishop.on ? F(L('Voltaje de ruptura', 'Breakdown voltage'), 'model.bishop.Vbr', -40, -3, 0.5, 'V') + F(L('Factor de avalancha a', 'Avalanche factor a'), 'model.bishop.a', 0, 0.2, 0.0005) + F(L('Exponente m', 'Exponent m'), 'model.bishop.m', 1, 6, 0.1) : ''}
-            ${Sw(L('Diodos bypass Schottky', 'Schottky bypass diodes'), 'model.schottky', L('Desactivado: diodo de unión PN (≈0,7 V)', 'Off: PN junction diode (≈0.7 V)'))}
+            ${Sw(L('Diodos bypass Schottky', 'Schottky bypass diodes'), 'model.schottky', L('Desactivado: diodo de unión PN (≈0.7 V)', 'Off: PN junction diode (≈0.7 V)'))}
             ${Sw(L('Diodo de bloqueo por string', 'Blocking diode per string'), 'arr.block')}
           </div>
           <div class="card"><h3>${L('Exportar a LTspice', 'Export to LTspice')}</h3><p class="sub">${L('Netlist del arreglo con un subcircuito por celda, cada una con su irradiancia y temperatura.', 'Array netlist with one subcircuit per cell, each with its own irradiance and temperature.')}</p><button class="btn" id="btnNet">${L('Generar netlist', 'Generate netlist')}</button></div>
@@ -690,7 +690,7 @@
               <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="mmRun">${L('Calcular', 'Compute')}</button><button class="btn pri" id="mmUse" disabled>${L('Usar este valor', 'Use this value')}</button></div>
               <p id="mmOut" class="mmout" aria-live="polite"></p>
             </details>
-            ${Sw(L('Pérdidas por ángulo de incidencia (ASHRAE, b₀ = 0,05)', 'Incidence angle losses (ASHRAE, b₀ = 0.05)'), 'loss.iam')}
+            ${Sw(L('Pérdidas por ángulo de incidencia (ASHRAE, b₀ = 0.05)', 'Incidence angle losses (ASHRAE, b₀ = 0.05)'), 'loss.iam')}
           </div>
         </div>
         <div class="stack">
@@ -1111,12 +1111,12 @@
         <div class="card"><h3>${L('Recurso solar y temperatura', 'Solar resource and temperature')}</h3>
           <p class="note">${L('Posición solar con declinación de Cooper, ecuación del tiempo de Spencer y ángulo horario [10]. Datos horarios TMY de PVGIS 5.2 (radiación PVGIS‑NSRDB, meteorología ERA5, 2005–2015). Sin datos: cielo despejado de Meinel [13] × índice de cielo claro, con separación directa/difusa de Erbs.', 'Solar position with Cooper declination, Spencer equation of time and hour angle [10]. Hourly TMY data from PVGIS 5.2 (PVGIS‑NSRDB radiation, ERA5 meteorology, 2005–2015). Without data: Meinel clear sky [13] × clear-sky index, with Erbs beam/diffuse split.')}</p>
           <div class="eq">G<sub>POA</sub> = G<sub>b</sub>cos θ + G<sub>d</sub>[(1 − A<sub>i</sub>)(1 + cos β)/2 + A<sub>i</sub>R<sub>b</sub>] + ρG<sub>h</sub>(1 − cos β)/2 &nbsp;(Hay–Davies)</div>
-          <div class="eq">T<sub>c</sub> = T<sub>a</sub> + G<sub>POA</sub>/(U<sub>0</sub> + U<sub>1</sub>·v), &nbsp;U<sub>0</sub> = 25 W/m²K, U<sub>1</sub> = 6,84 W·s/m³K &nbsp;(Faiman)</div>
+          <div class="eq">T<sub>c</sub> = T<sub>a</sub> + G<sub>POA</sub>/(U<sub>0</sub> + U<sub>1</sub>·v), &nbsp;U<sub>0</sub> = 25 W/m²K, U<sub>1</sub> = 6.84 W·s/m³K &nbsp;(Faiman)</div>
           <p class="note">${L('Pérdidas por ángulo de incidencia ASHRAE: IAM = 1 − b<sub>0</sub>(1/cos θ − 1). Las sombras del esquema escalan la irradiancia de cada celda.', 'ASHRAE incidence angle losses: IAM = 1 − b<sub>0</sub>(1/cos θ − 1). Schematic shading scales the irradiance of each cell.')}</p>
         </div>
         <div class="card"><h3>${L('Batería', 'Battery')}</h3>
           <div class="eq">V = E<sub>0</sub> − S·(it/Q) − K·Q/(Q − it)·it + A·e<sup>−B·it</sup> − R·i</div>
-          <p class="note">${L('Modelo de Shepherd modificado (Tremblay et al., 2007) con un término lineal para plomo‑ácido. Descarga con ley de Peukert (exponente k), carga con eficiencia coulómbica. Vida: ciclos a la DoD media (ley de potencia, exponente 1,3) limitada por la vida calendario.', 'Modified Shepherd model (Tremblay et al., 2007) with a linear term for lead-acid. Discharge with Peukert law (exponent k), charge with coulombic efficiency. Life: cycles at mean DoD (power law, exponent 1.3) capped by calendar life.')}</p>
+          <p class="note">${L('Modelo de Shepherd modificado (Tremblay et al., 2007) con un término lineal para plomo‑ácido. Descarga con ley de Peukert (exponente k), carga con eficiencia coulómbica. Vida: ciclos a la DoD media (ley de potencia, exponente 1.3) limitada por la vida calendario.', 'Modified Shepherd model (Tremblay et al., 2007) with a linear term for lead-acid. Discharge with Peukert law (exponent k), charge with coulombic efficiency. Life: cycles at mean DoD (power law, exponent 1.3) capped by calendar life.')}</p>
         </div>
         <div class="card"><h3>${L('Inversor y conductores', 'Inverter and conductors')}</h3>
           <div class="eq">P<sub>in</sub> = P<sub>out</sub> + P<sub>0</sub> + k·P<sub>out</sub>²/P<sub>n</sub> &nbsp;&nbsp; R = 2ρ(1 + α(T − 20))L/A</div>

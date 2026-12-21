@@ -271,7 +271,7 @@
     /* ---------- parque solar en suelo ---------- */
     function buildFarm(n, mod, tilt, azim) {
       const pw = mod.pw, ph = mod.ph, gap = 0.02, shown = Math.min(n, 5000);
-      const tableD = 2 * ph * Math.cos(tilt * rad), pitch = tableD / 0.42;          // mesas 2P en vertical, GCR ≈ 0,42
+      const tableD = 2 * ph * Math.cos(tilt * rad), pitch = tableD / 0.42;          // mesas 2P en vertical, GCR ≈ 0.42
       const perTable = 2, colsPerRow = Math.max(20, Math.round(Math.sqrt(shown / perTable * pitch / (pw + gap)))), rows = Math.ceil(shown / perTable / colsPerRow);
       const blockW = colsPerRow * (pw + gap), FW = blockW + 30, FD = rows * pitch + 30;
       span = Math.max(FW, FD) * 0.75 + 30;

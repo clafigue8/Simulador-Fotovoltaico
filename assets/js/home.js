@@ -79,11 +79,11 @@
     let n = Math.max(1, Math.ceil(Eyear * HOME.cover / (Ykwp * Pmod * 0.965)));
     const nLawE = Math.floor(Eyear * HOME.lawPct / 100 / (Ykwp * Pmod * 0.965) * 0.999);  // producción < límite (Art. 47 A.ii: 100 % del consumo anual)
     let capped = false; if (n > nLawE && nLawE >= 1) { n = nLawE; capped = true; }
-    // la potencia instalada no puede superar la demanda máxima (Art. 47 A.i): CC hasta 1,25 × demanda
+    // la potencia instalada no puede superar la demanda máxima (Art. 47 A.i): CC hasta 1.25 × demanda
     const nDem = Math.max(1, Math.floor(dmax * 1.25 / Pmod)); let cappedDem = false;
     if (n > nDem) { n = nDem; cappedDem = true; }
     let kWp = n * Pmod;
-    // 3) inversores (automático: relación CC/CA cercana a 1,15 respetando la demanda máxima, Art. 47 A.i)
+    // 3) inversores (automático: relación CC/CA cercana a 1.15 respetando la demanda máxima, Art. 47 A.i)
     const sizeFor = v => {
       let ni = v.type === 'micro' ? Math.min(n, Math.max(1, Math.floor(dmax * 1000 / v.Paco))) : Math.max(1, Math.round(kWp * 1000 / (v.Paco * 1.15)));
       if (v.type !== 'micro' && ni > 1 && ni * v.Paco / 1000 > dmax) ni = Math.max(1, Math.floor(dmax * 1000 / v.Paco));
@@ -170,7 +170,7 @@
     return calc;
   }
   function estDmax() {
-    // factor de carga típico: residencial ≈ 0,18; comercial ≈ 0,35; gasolinera ≈ 0,45; con un mínimo realista por picos de aparatos
+    // factor de carga típico: residencial ≈ 0.18; comercial ≈ 0.35; gasolinera ≈ 0.45; con un mínimo realista por picos de aparatos
     return isRes() ? Math.max(HOME.kind === 'apt' ? 10 : 2.5, HOME.kwh / 730 / 0.18) : Math.max(5, HOME.kwh / 730 / (HOME.kind === 'gas' ? 0.45 : 0.35));
   }
 
